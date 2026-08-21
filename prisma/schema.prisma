@@ -1,0 +1,279 @@
+// Clean Republiq Auto Wash — Prisma Schema (v3 / Prisma 7)
+// Flow: SERVICE FIRST, PAYMENT AFTER
+// Stack: Next.js + Prisma 7 + MySQL (via @prisma/adapter-mariadb)
+//
+// NOTE (Prisma 7):
+//   - datasource has NO `url` — that lives in prisma.config.ts
+//   - generator uses `prisma-client` and `output` is REQUIRED
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  CASHIER
+}
+
+enum VehicleCategory {
+  SALOON
+  SUV
+  PICKUP
+  LORRY
+  MOTORCYCLE
+  OTHER
+}
+
+// Staff-initiated jobs start at IN_SERVICE.
+// Customer-initiated jobs (self-declared at /pay) start at AWAITING_PAYMENT.
+enum JobStatus {
+  IN_SERVICE
+  AWAITING_PAYMENT
+  COMPLETED
+  CANCELLED
+}
+
+enum JobInitiator {
+  CUSTOMER
+  STAFF
+}
+
+enum PaymentMethod {
+  MPESA
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+// ─────────────────────────────────────────────
+// MODELS
+// ─────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String   @unique
+  email        String?  @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(CASHIER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  createdJobs      Job[]      @relation("JobCreator")
+  closedJobs       Job[]      @relation("JobCloser")
+  addedJobItems    JobItem[]  @relation("ItemAddedBy")
+  recordedPayments Payment[]  @relation("PaymentRecorder")
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+model Service {
+  id              String           @id @default(cuid())
+  name            String
+  description     String?          @db.Text
+  price           Decimal          @db.Decimal(10, 2)
+  vehicleCategory VehicleCategory? @map("vehicle_category")
+  isActive        Boolean          @default(true) @map("is_active")
+  sortOrder       Int              @default(0) @map("sort_order")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  jobItems JobItem[]
+
+  @@index([isActive, sortOrder])
+  @@map("services")
+}
+
+model Offer {
+  id          String    @id @default(cuid())
+  name        String
+  description String?   @db.Text
+  price       Decimal   @db.Decimal(10, 2)
+  startsAt    DateTime? @map("starts_at")
+  endsAt      DateTime? @map("ends_at")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  jobItems JobItem[]
+
+  @@index([isActive, startsAt, endsAt])
+  @@map("offers")
+}
+
+model Vehicle {
+  id          String   @id @default(cuid())
+  // ALWAYS normalized before write: uppercase, no spaces (e.g. "KDA123A")
+  plateNumber String   @unique @map("plate_number")
+  lastPhone   String?  @map("last_phone")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  jobs Job[]
+
+  @@map("vehicles")
+}
+
+model Job {
+  id            String       @id @default(cuid())
+  jobNumber     String       @unique @map("job_number") // e.g. CR-2026-00341
+  vehicleId     String       @map("vehicle_id")
+  customerPhone String?      @map("customer_phone")
+  status        JobStatus    @default(IN_SERVICE)
+  initiatedBy   JobInitiator @default(STAFF) @map("initiated_by")
+
+  // True when an attendant added items to a customer-declared job.
+  // Any resulting balance is collected as a top-up Payment.
+  hasStaffAdditions Boolean @default(false) @map("has_staff_additions")
+  staffNote         String? @map("staff_note") @db.Text
+
+  // null = customer-initiated (self-declared at /pay)
+  createdById String? @map("created_by_id")
+
+  // Attendant marked the wash finished; bill is now locked
+  serviceEndedAt DateTime? @map("service_ended_at")
+
+  // Job settled (fully paid) or cancelled
+  closedById String?   @map("closed_by_id")
+  closedAt   DateTime? @map("closed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  vehicle   Vehicle   @relation(fields: [vehicleId], references: [id])
+  createdBy User?     @relation("JobCreator", fields: [createdById], references: [id])
+  closedBy  User?     @relation("JobCloser", fields: [closedById], references: [id])
+  items     JobItem[]
+  payments  Payment[]
+  receipt   Receipt?
+
+  // Open-job lookup: plate entry at /pay, attendant duplicate guard,
+  // and (later) the exit barrier check.
+  // Query: vehicleId + status IN (IN_SERVICE, AWAITING_PAYMENT)
+  //        + createdAt >= now() - open_job_window_hours
+  @@index([vehicleId, status, createdAt])
+  // Attendant live queue
+  @@index([status, createdAt])
+  @@index([customerPhone])
+  @@map("jobs")
+}
+
+model JobItem {
+  id    String @id @default(cuid())
+  jobId String @map("job_id")
+
+  // Exactly one of serviceId / offerId is set — enforced in the app layer
+  serviceId String? @map("service_id")
+  offerId   String? @map("offer_id")
+
+  // Price snapshot at time of purchase — NEVER recompute from live prices
+  priceAtPurchase Decimal @map("price_at_purchase") @db.Decimal(10, 2)
+
+  // null = customer-selected; set = staff-added line
+  addedById String?  @map("added_by_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  job     Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  service Service? @relation(fields: [serviceId], references: [id])
+  offer   Offer?   @relation(fields: [offerId], references: [id])
+  addedBy User?    @relation("ItemAddedBy", fields: [addedById], references: [id])
+
+  @@index([jobId])
+  @@map("job_items")
+}
+
+model Payment {
+  id     String        @id @default(cuid())
+  jobId  String        @map("job_id")
+  method PaymentMethod
+  amount Decimal       @db.Decimal(10, 2)
+  status PaymentStatus @default(PENDING)
+
+  // Links a top-up payment (staff additions) to the original
+  parentPaymentId String? @map("parent_payment_id")
+
+  // M-Pesa (Daraja) fields — null for cash
+  merchantRequestId  String? @map("merchant_request_id")
+  checkoutRequestId  String? @unique @map("checkout_request_id")
+  mpesaReceiptNumber String? @map("mpesa_receipt_number")
+  phoneNumber        String? @map("phone_number")
+  // Full Daraja callback stored verbatim — reconciliation evidence
+  rawCallback Json? @map("raw_callback")
+
+  // Set for CASH entries — "cashier responsible" audit requirement
+  recordedById String?   @map("recorded_by_id")
+  paidAt       DateTime? @map("paid_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  job           Job       @relation(fields: [jobId], references: [id])
+  recordedBy    User?     @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  parentPayment Payment?  @relation("PaymentTopUp", fields: [parentPaymentId], references: [id])
+  topUps        Payment[] @relation("PaymentTopUp")
+
+  @@index([jobId])
+  @@index([status, createdAt])
+  @@index([mpesaReceiptNumber])
+  @@map("payments")
+}
+
+model Receipt {
+  id            String   @id @default(cuid())
+  receiptNumber String   @unique @map("receipt_number") // e.g. RCP-2026-00341
+  jobId         String   @unique @map("job_id")
+  totalAmount   Decimal  @map("total_amount") @db.Decimal(10, 2)
+  issuedAt      DateTime @default(now()) @map("issued_at")
+
+  job Job @relation(fields: [jobId], references: [id])
+
+  @@map("receipts")
+}
+
+// Runtime configuration the admin can change without a deploy.
+// Seed with:
+//   open_job_window_hours = "6"
+//   business_name         = "Clean Republiq Auto Wash"
+//   business_phone        = "..."
+//   receipt_prefix        = "RCP"
+//   job_prefix            = "CR"
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String // SERVICE_PRICE_CHANGED, ITEM_ADDED, CASH_RECORDED, JOB_CANCELLED, ...
+  entityType String   @map("entity_type") // "Job", "Service", "Payment", ...
+  entityId   String   @map("entity_id")
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

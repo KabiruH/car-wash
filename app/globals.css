@@ -1,26 +1,142 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Petrol dark through water teal to foam — a wash bay at dusk */
+  --color-ink: #0a1b24;
+  --color-deep: #114b5f;
+  --color-rinse: #1b9aaa;
+  --color-foam: #f2f7f5;
+  --color-steel: #8fa3ad;
+  --color-plate: #f7d002;
+
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background: var(--color-foam);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  /* Visible focus everywhere — attendants navigate by tab on a keyboard-attached tablet */
+  :focus-visible {
+    outline: 3px solid var(--color-rinse);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /*
+   * THE SIGNATURE: a Kenyan number plate.
+   * The plate is this system's primary key — every job, receipt and
+   * (later) barrier lift resolves through it. So it is drawn, not styled.
+   */
+  .plate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-plate);
+    color: #000;
+    border: 3px solid #000;
+    border-radius: 6px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .plate-lg {
+    padding: 0.85rem 1.25rem;
+    font-size: clamp(1.75rem, 8vw, 2.75rem);
+  }
+
+  .plate-sm {
+    padding: 0.35rem 0.6rem;
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+  }
+
+  /* Plate-as-input: the field IS the plate */
+  .plate-input {
+    width: 100%;
+    background: var(--color-plate);
+    color: #000;
+    border: 3px solid #000;
+    border-radius: 8px;
+    padding: 1rem 0.75rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(1.75rem, 9vw, 2.5rem);
+    letter-spacing: 0.14em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .plate-input::placeholder {
+    color: rgba(0, 0, 0, 0.28);
+  }
+
+  /* Buttons sized for wet hands and gloved taps */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0 1.5rem;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 1rem;
+    transition: background-color 0.15s ease, transform 0.05s ease;
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn-primary {
+    background: var(--color-rinse);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: #178795;
+  }
+
+  .btn-primary:disabled {
+    background: var(--color-steel);
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-deep);
+    border: 2px solid rgba(17, 75, 95, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
