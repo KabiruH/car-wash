@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { normalizePlate } from "@/lib/plate";
-import { getOpenJobWindowMs, getSetting } from "./settings";
+import { getOpenJobWindowMs, getSetting } from "@/lib/settings";
 import type { Prisma } from "@/generated/prisma/client";
 
 /**
@@ -27,6 +27,10 @@ const JOB_INCLUDE = {
 } satisfies Prisma.JobInclude;
 
 export type FullJob = Prisma.JobGetPayload<{ include: typeof JOB_INCLUDE }>;
+
+// ─────────────────────────────────────────────────────────
+// Lookups
+// ─────────────────────────────────────────────────────────
 
 /**
  * The open job for a plate, or null.
@@ -64,6 +68,10 @@ export async function upsertVehicle(plate: string, phone?: string | null) {
   });
 }
 
+// ─────────────────────────────────────────────────────────
+// Numbering
+// ─────────────────────────────────────────────────────────
+
 type TxClient = Prisma.TransactionClient;
 
 /**
@@ -100,14 +108,28 @@ export async function generateReceiptNumber(tx: TxClient): Promise<string> {
   return `${prefix}-${year}-${String(seq).padStart(5, "0")}`;
 }
 
+// ─────────────────────────────────────────────────────────
+// Totals
+// ─────────────────────────────────────────────────────────
+
 export type JobTotals = {
   total: number;
   paid: number;
   balance: number;
 };
 
+/**
+ * Structural minimum rather than FullJob — callers that select only
+ * what they need (the vehicle history route, for one) shouldn't have
+ * to fetch vehicle/createdBy/closedBy just to satisfy a type.
+ */
+type Totalable = {
+  items: { priceAtPurchase: Prisma.Decimal | number | string }[];
+  payments: { status: string; amount: Prisma.Decimal | number | string }[];
+};
+
 /** Only PAID payments count. Pending STK pushes are not money. */
-export function computeTotals(job: FullJob): JobTotals {
+export function computeTotals(job: Totalable): JobTotals {
   const total = job.items.reduce(
     (sum, item) => sum + Number(item.priceAtPurchase),
     0
@@ -120,9 +142,16 @@ export function computeTotals(job: FullJob): JobTotals {
   return { total, paid, balance: Math.max(0, total - paid) };
 }
 
-export function itemLabel(item: FullJob["items"][number]): string {
+export function itemLabel(item: {
+  service?: { name: string } | null;
+  offer?: { name: string } | null;
+}): string {
   return item.service?.name ?? item.offer?.name ?? "Service";
 }
+
+// ─────────────────────────────────────────────────────────
+// Serialization
+// ─────────────────────────────────────────────────────────
 
 /** Prisma Decimal must never reach JSON.stringify untouched. */
 export function serializeJob(job: FullJob) {
