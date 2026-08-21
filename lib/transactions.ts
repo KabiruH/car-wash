@@ -3,6 +3,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { normalizePlate } from "@/lib/plate";
 import { normalizePhone } from "@/lib/format";
+import { startOfNairobiDay, endOfNairobiDay } from "@/lib/reports";
 
 /**
  * One filter builder shared by the transactions list and the CSV
@@ -46,11 +47,6 @@ const METHODS = ["MPESA", "CASH"] as const;
 const STATUSES = ["PENDING", "PAID", "FAILED", "CANCELLED"] as const;
 
 /** End of the selected day, not midnight at its start. */
-function endOfDay(value: string): Date {
-  const date = new Date(value);
-  date.setHours(23, 59, 59, 999);
-  return date;
-}
 
 export function buildPaymentWhere(
   searchParams: URLSearchParams
@@ -62,10 +58,10 @@ export function buildPaymentWhere(
   const from = searchParams.get("from");
   const to = searchParams.get("to");
 
-  if (from || to) {
+   if (from || to) {
     where.createdAt = {
-      ...(from ? { gte: new Date(from) } : {}),
-      ...(to ? { lte: endOfDay(to) } : {}),
+      ...(from ? { gte: startOfNairobiDay(new Date(from)) } : {}),
+      ...(to ? { lte: endOfNairobiDay(new Date(to)) } : {}),
     };
   }
 

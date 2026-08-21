@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/api-auth";
 import { normalizePlate } from "@/lib/plate";
+import { startOfNairobiDay, endOfNairobiDay } from "@/lib/reports";
 
 /**
  * GET /api/receipts?from=&to=&plate=&limit=&cursor=
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
 
   if (from || to) {
     const issuedAt: Record<string, Date> = {};
-    if (from) issuedAt.gte = new Date(from);
+    if (from) issuedAt.gte = startOfNairobiDay(new Date(from));
     // "to" is a date the user picked — include the whole day
     if (to) {
       const end = new Date(to);

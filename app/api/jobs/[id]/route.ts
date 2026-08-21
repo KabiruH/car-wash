@@ -2,18 +2,12 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/api-auth";
+import { requireAdmin, requireStaff } from "@/lib/api-auth";
 import { computeTotals, getJobById, serializeJob } from "@/lib/jobs";
 import { normalizePhone } from "@/lib/format";
 
-/**
- * GET   /api/jobs/:id
- * PATCH /api/jobs/:id   { action: "END_SERVICE" | "CANCEL", ... }
- *
- * END_SERVICE locks the bill and moves the job to AWAITING_PAYMENT.
- * CANCEL is for cars that leave without service — refused once any
- * money has been taken, because that's a refund, not a cancellation.
- */
+/** Terminal states: nothing further happens to these jobs. */
+const CLOSED = ["COMPLETED", "CANCELLED"] as const;
 
 export async function GET(
   _request: Request,
@@ -59,9 +53,17 @@ export async function PATCH(
     return NextResponse.json({ error: "Job not found" }, { status: 404 });
   }
 
-  if (job.status === "COMPLETED" || job.status === "CANCELLED") {
+  // A written-off job is reopenable, so it isn't in CLOSED
+  if (CLOSED.includes(job.status as (typeof CLOSED)[number])) {
     return NextResponse.json(
       { error: "This job is already closed" },
+      { status: 409 }
+    );
+  }
+
+  if (job.status === "WRITTEN_OFF" && body.action !== "REVERSE_WRITE_OFF") {
+    return NextResponse.json(
+      { error: "This job was written off. Reverse it first." },
       { status: 409 }
     );
   }
@@ -156,6 +158,95 @@ export async function PATCH(
       break;
     }
 
+    // ── Washed, never paid ────────────────────────────────
+    // Admin only: this closes a real revenue loss, and the person
+    // who let the car go shouldn't be the one who erases it from
+    // the queue.
+    case "WRITE_OFF": {
+      const admin = await requireAdmin();
+      if (!admin.ok) return admin.response;
+
+      if (job.status !== "AWAITING_PAYMENT") {
+        return NextResponse.json(
+          { error: "Only jobs awaiting payment can be written off" },
+          { status: 409 }
+        );
+      }
+
+      const reason = body.reason?.trim();
+      if (!reason) {
+        return NextResponse.json(
+          { error: "Give a reason — this is a recorded loss" },
+          { status: 400 }
+        );
+      }
+
+      const { balance, total, paid } = computeTotals(job);
+
+      await prisma.$transaction([
+        prisma.job.update({
+          where: { id },
+          data: {
+            status: "WRITTEN_OFF",
+            closedById: auth.session.userId,
+            closedAt: new Date(),
+            staffNote: reason,
+          },
+        }),
+        prisma.auditLog.create({
+          data: {
+            userId: auth.session.userId,
+            action: "JOB_WRITTEN_OFF",
+            entityType: "Job",
+            entityId: id,
+            details: {
+              jobNumber: job.jobNumber,
+              plate: job.vehicle.plateNumber,
+              reason,
+              billed: total,
+              collected: paid,
+              lost: balance,
+            },
+          },
+        }),
+      ]);
+      break;
+    }
+
+    // ── They came back to settle ──────────────────────────
+    case "REVERSE_WRITE_OFF": {
+      const admin = await requireAdmin();
+      if (!admin.ok) return admin.response;
+
+      if (job.status !== "WRITTEN_OFF") {
+        return NextResponse.json(
+          { error: "This job wasn't written off" },
+          { status: 409 }
+        );
+      }
+
+      await prisma.$transaction([
+        prisma.job.update({
+          where: { id },
+          data: {
+            status: "AWAITING_PAYMENT",
+            closedById: null,
+            closedAt: null,
+          },
+        }),
+        prisma.auditLog.create({
+          data: {
+            userId: auth.session.userId,
+            action: "JOB_WRITE_OFF_REVERSED",
+            entityType: "Job",
+            entityId: id,
+            details: { jobNumber: job.jobNumber, reason: body.reason ?? null },
+          },
+        }),
+      ]);
+      break;
+    }
+
     // ── Attach or correct the customer's phone ────────────
     case "SET_PHONE": {
       const phone = normalizePhone(body.phone ?? "");
@@ -185,10 +276,7 @@ export async function PATCH(
     }
 
     default:
-      return NextResponse.json(
-        { error: "Unknown action" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   }
 
   const updated = await getJobById(id);
