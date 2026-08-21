@@ -1,36 +1,36 @@
+// app/pay/page.tsx
+
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { api, ApiError } from "@/lib/api";
 import { normalizePlate, plateError } from "@/lib/plate";
 import { formatKES, phoneError } from "@/lib/format";
+import type {
+  Job,
+  LookupResponse,
+  PaymentStatusResponse,
+  ServiceOption,
+  StkResponse,
+} from "@/lib/types";
 
 /**
- * The QR target. Two states behind one page:
+ * The QR target. Stickers around the wash all point here.
  *
- *   plate has an open job  -> show the bill, read-only, pay it
- *   plate has no open job  -> customer declares services themselves
+ * Flow:
+ *   plate -> lookup
+ *     open job found   -> read-only bill -> pay
+ *     nothing found    -> customer declares services -> pay
+ *   pay -> STK push -> poll status -> receipt
  *
- * "Open" = IN_SERVICE or AWAITING_PAYMENT within the configured
- * window (default 6h), resolved server-side by /api/jobs/lookup.
+ * Everything is sized for one hand, in sunlight, next to a wet car.
  */
 
-type ServiceOption = {
-  id: string;
-  name: string;
-  description: string | null;
-  price: string;
-};
+type Step = "plate" | "bill" | "declare" | "waiting" | "done" | "failed";
 
-type OpenJob = {
-  id: string;
-  jobNumber: string;
-  plateNumber: string;
-  status: "IN_SERVICE" | "AWAITING_PAYMENT";
-  items: { id: string; name: string; price: string }[];
-  balance: string;
-};
-
-type Step = "plate" | "bill" | "declare" | "paying" | "done";
+const POLL_INTERVAL_MS = 3000;
+const POLL_TIMEOUT_MS = 120_000;
 
 export default function PayPage() {
   const [step, setStep] = useState<Step>("plate");
@@ -39,83 +39,197 @@ export default function PayPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [job, setJob] = useState<OpenJob | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
   const [services, setServices] = useState<ServiceOption[]>([]);
+  const [offers, setOffers] = useState<ServiceOption[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
 
-  const selectedTotal = services
-    .filter((s) => selected.includes(s.id))
-    .reduce((sum, s) => sum + Number(s.price), 0);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [result, setResult] = useState<PaymentStatusResponse | null>(null);
+  const [waitMessage, setWaitMessage] = useState("");
 
-  async function lookupPlate() {
+  const pollStarted = useRef<number>(0);
+
+  const allOptions = [...services, ...offers];
+  const selectedTotal = allOptions
+    .filter((option) => selected.includes(option.id))
+    .reduce((sum, option) => sum + Number(option.price), 0);
+
+  const amountDue = job ? Number(job.balance) : selectedTotal;
+
+  // ── Step 1: plate lookup ──────────────────────────────
+  async function lookup() {
     const problem = plateError(plate);
     if (problem) return setError(problem);
 
     setError(null);
     setBusy(true);
+
     try {
-      const res = await fetch(
+      const data = await api.get<LookupResponse>(
         `/api/jobs/lookup?plate=${encodeURIComponent(normalizePlate(plate))}`
       );
-      if (!res.ok) throw new Error("lookup failed");
-      const data = await res.json();
+
+      if (data.job && data.settled) {
+        // Already paid — show them the receipt rather than a bill
+        setJob(data.job);
+        setResult({
+          paymentId: "",
+          status: "PAID",
+          amount: data.job.paid,
+          mpesaReceiptNumber: null,
+          paidAt: null,
+          job: {
+            id: data.job.id,
+            jobNumber: data.job.jobNumber,
+            plateNumber: data.job.plateNumber,
+            status: data.job.status,
+            total: data.job.total,
+            paid: data.job.paid,
+            balance: data.job.balance,
+          },
+          receipt: null,
+        });
+        setStep("done");
+        return;
+      }
 
       if (data.job) {
         setJob(data.job);
+        // Prefill the number the attendant already took
+        if (data.job.customerPhone) setPhone(data.job.customerPhone);
         setStep("bill");
-      } else {
-        setServices(data.services ?? []);
-        setStep("declare");
+        return;
       }
-    } catch {
-      setError("Couldn't reach the system. Try again, or ask the attendant.");
+
+      setServices(data.services ?? []);
+      setOffers(data.offers ?? []);
+      setStep("declare");
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Couldn't reach the system. Ask the attendant."
+      );
     } finally {
       setBusy(false);
     }
   }
 
+  // ── Step 2: fire the STK push ─────────────────────────
   async function pay() {
     const problem = phoneError(phone);
     if (problem) return setError(problem);
-    if (step === "declare" && selected.length === 0) {
+
+    if (!job && selected.length === 0) {
       return setError("Choose at least one service");
     }
 
     setError(null);
     setBusy(true);
-    setStep("paying");
 
     try {
-      const res = await fetch("/api/payments/stk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          plate: normalizePlate(plate),
-          phone,
-          jobId: job?.id ?? null,
-          serviceIds: job ? null : selected,
-        }),
+      const serviceIds = services
+        .filter((service) => selected.includes(service.id))
+        .map((service) => service.id);
+
+      const offerIds = offers
+        .filter((offer) => selected.includes(offer.id))
+        .map((offer) => offer.id);
+
+      const data = await api.post<StkResponse>("/api/payments/stk", {
+        plate: normalizePlate(plate),
+        phone,
+        jobId: job?.id ?? null,
+        serviceIds: job ? null : serviceIds,
+        offerIds: job ? null : offerIds,
       });
-      if (!res.ok) throw new Error("stk failed");
-      // Polling for the Daraja callback happens in the next build step
-      setStep("done");
-    } catch {
-      setError("Payment request didn't go through. Try again.");
-      setStep(job ? "bill" : "declare");
+
+      setPaymentId(data.paymentId);
+      setWaitMessage(data.message);
+      pollStarted.current = Date.now();
+      setStep("waiting");
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : "Payment request failed"
+      );
     } finally {
       setBusy(false);
     }
   }
 
+  // ── Step 3: poll until Daraja resolves ────────────────
+  const poll = useCallback(async () => {
+    if (!paymentId) return;
+
+    try {
+      const data = await api.get<PaymentStatusResponse>(
+        `/api/payments/${paymentId}/status`
+      );
+
+      if (data.status === "PAID") {
+        setResult(data);
+        setStep("done");
+        return;
+      }
+
+      if (data.status === "FAILED" || data.status === "CANCELLED") {
+        setResult(data);
+        setError(
+          data.status === "CANCELLED"
+            ? "You cancelled the payment."
+            : "The payment didn't go through."
+        );
+        setStep("failed");
+        return;
+      }
+
+      // Still pending — give up after two minutes
+      if (Date.now() - pollStarted.current > POLL_TIMEOUT_MS) {
+        setError("No response from M-Pesa. Try again or pay the attendant.");
+        setStep("failed");
+      }
+    } catch {
+      // A dropped poll isn't fatal; the next tick retries
+    }
+  }, [paymentId]);
+
+  useEffect(() => {
+    if (step !== "waiting") return;
+
+    const timer = setInterval(poll, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [step, poll]);
+
+  function retry() {
+    setError(null);
+    setPaymentId(null);
+    setResult(null);
+    setStep(job ? "bill" : "declare");
+  }
+
+  function startOver() {
+    setStep("plate");
+    setPlate("");
+    setPhone("");
+    setJob(null);
+    setSelected([]);
+    setPaymentId(null);
+    setResult(null);
+    setError(null);
+  }
+
   return (
-    <main className="min-h-screen bg-ink px-5 py-10 text-foam">
+    <main className="min-h-screen bg-ink px-5 py-8 text-foam">
       <div className="mx-auto w-full max-w-md">
         <header className="mb-8">
-          <h1 className="text-2xl">Clean Republiq</h1>
-          <p className="text-sm text-steel">Pay for your wash</p>
+          <h1 className="text-xl">Clean Republiq</h1>
+          <p className="text-sm text-steel">
+            {step === "done" ? "Payment complete" : "Pay for your wash"}
+          </p>
         </header>
 
-        {/* Step 1 — the plate IS the login */}
+        {/* ── Plate entry ────────────────────────────── */}
         {step === "plate" && (
           <section>
             <label
@@ -124,54 +238,62 @@ export default function PayPage() {
             >
               Your number plate
             </label>
+
             <input
               id="plate"
               className="plate-input"
               value={plate}
-              onChange={(e) => setPlate(e.target.value)}
+              onChange={(event) => setPlate(event.target.value)}
               placeholder="KDA 123A"
               autoCapitalize="characters"
               autoComplete="off"
-              inputMode="text"
               enterKeyHint="go"
-              onKeyDown={(e) => e.key === "Enter" && lookupPlate()}
+              onKeyDown={(event) => event.key === "Enter" && lookup()}
             />
 
             {error && <p className="mt-3 text-sm text-plate">{error}</p>}
 
             <button
               className="btn btn-primary mt-6 w-full"
-              onClick={lookupPlate}
+              onClick={lookup}
               disabled={busy}
             >
               {busy ? "Checking…" : "Continue"}
             </button>
+
+            <p className="mt-6 text-center text-xs text-steel">
+              Paying cash? Hand it to the attendant instead.
+            </p>
           </section>
         )}
 
-        {/* Step 2a — attendant already logged this car */}
+        {/* ── Existing bill ──────────────────────────── */}
         {step === "bill" && job && (
           <section>
-            <div className="mb-6 flex items-center gap-3">
+            <div className="mb-5 flex items-center gap-3">
               <span className="plate plate-sm">{job.plateNumber}</span>
               <span className="text-xs uppercase tracking-wider text-steel">
                 {job.jobNumber}
               </span>
             </div>
 
-            <ul className="divide-y divide-white/10 rounded-xl bg-white/5 p-1">
-              {job.items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between px-4 py-3"
-                >
-                  <span>{item.name}</span>
-                  <span className="font-semibold">{formatKES(item.price)}</span>
-                </li>
-              ))}
-            </ul>
+            {job.status === "IN_SERVICE" && (
+              <p className="mb-4 rounded-lg bg-rinse/15 px-4 py-3 text-sm">
+                Your car is still being washed. You can pay now, or wait
+                until it&apos;s done.
+              </p>
+            )}
 
-            <div className="mt-4 flex items-center justify-between text-lg font-bold">
+            <ItemList items={job.items} />
+
+            {Number(job.paid) > 0 && (
+              <div className="mt-3 flex items-center justify-between text-sm text-steel">
+                <span>Already paid</span>
+                <span>{formatKES(job.paid)}</span>
+              </div>
+            )}
+
+            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 text-lg font-bold">
               <span>To pay</span>
               <span>{formatKES(job.balance)}</span>
             </div>
@@ -184,56 +306,59 @@ export default function PayPage() {
               onClick={pay}
               disabled={busy}
             >
-              Pay {formatKES(job.balance)}
+              {busy ? "Sending…" : `Pay ${formatKES(job.balance)}`}
             </button>
+
+            <BackLink onClick={startOver} />
           </section>
         )}
 
-        {/* Step 2b — no open job, customer declares what was done */}
+        {/* ── Self-declaration ───────────────────────── */}
         {step === "declare" && (
           <section>
-            <div className="mb-6 flex items-center gap-3">
+            <div className="mb-5 flex items-center gap-3">
               <span className="plate plate-sm">{normalizePlate(plate)}</span>
             </div>
 
             <p className="mb-4 text-sm text-steel">
-              We don&apos;t have a bill for this plate yet. Choose what was
-              done — the attendant will check before you leave.
+              No bill yet for this plate. Choose what was done — the
+              attendant checks before you leave.
             </p>
 
             <ul className="space-y-2">
-              {services.map((service) => {
-                const isOn = selected.includes(service.id);
+              {allOptions.map((option) => {
+                const isOn = selected.includes(option.id);
+
                 return (
-                  <li key={service.id}>
+                  <li key={option.id}>
                     <button
                       type="button"
+                      aria-pressed={isOn}
                       onClick={() =>
-                        setSelected((prev) =>
+                        setSelected((previous) =>
                           isOn
-                            ? prev.filter((id) => id !== service.id)
-                            : [...prev, service.id]
+                            ? previous.filter((id) => id !== option.id)
+                            : [...previous, option.id]
                         )
                       }
-                      aria-pressed={isOn}
-                      className={`flex w-full items-center justify-between rounded-xl border-2 px-4 py-4 text-left transition ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-4 text-left transition ${
                         isOn
                           ? "border-rinse bg-rinse/15"
                           : "border-white/10 bg-white/5"
                       }`}
                     >
-                      <span>
+                      <span className="min-w-0">
                         <span className="block font-semibold">
-                          {service.name}
+                          {option.name}
                         </span>
-                        {service.description && (
+                        {option.description && (
                           <span className="block text-xs text-steel">
-                            {service.description}
+                            {option.description}
                           </span>
                         )}
                       </span>
-                      <span className="font-semibold">
-                        {formatKES(service.price)}
+                      <span className="shrink-0 font-semibold">
+                        {formatKES(option.price)}
                       </span>
                     </button>
                   </li>
@@ -241,7 +366,7 @@ export default function PayPage() {
               })}
             </ul>
 
-            <div className="mt-5 flex items-center justify-between text-lg font-bold">
+            <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3 text-lg font-bold">
               <span>Total</span>
               <span>{formatKES(selectedTotal)}</span>
             </div>
@@ -254,30 +379,109 @@ export default function PayPage() {
               onClick={pay}
               disabled={busy || selected.length === 0}
             >
-              Pay {formatKES(selectedTotal)}
+              {busy ? "Sending…" : `Pay ${formatKES(selectedTotal)}`}
             </button>
+
+            <BackLink onClick={startOver} />
           </section>
         )}
 
-        {step === "paying" && (
-          <section className="py-12 text-center">
+        {/* ── Waiting on the PIN ─────────────────────── */}
+        {step === "waiting" && (
+          <section className="py-10 text-center">
+            <div
+              className="mx-auto mb-6 h-12 w-12 animate-spin rounded-full border-4 border-white/15 border-t-rinse"
+              role="status"
+              aria-label="Waiting for payment"
+            />
             <p className="text-lg font-semibold">Check your phone</p>
-            <p className="mt-2 text-sm text-steel">
-              Enter your M-Pesa PIN to approve the payment.
+            <p className="mx-auto mt-2 max-w-xs text-sm text-steel">
+              {waitMessage || "Enter your M-Pesa PIN to approve the payment."}
+            </p>
+            <p className="mt-6 text-sm text-steel">
+              Amount: <strong className="text-foam">{formatKES(amountDue)}</strong>
             </p>
           </section>
         )}
 
+        {/* ── Paid ───────────────────────────────────── */}
         {step === "done" && (
-          <section className="py-12 text-center">
-            <p className="text-lg font-semibold">Payment sent</p>
-            <p className="mt-2 text-sm text-steel">
-              Your receipt appears here once M-Pesa confirms.
+          <section className="py-6 text-center">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-rinse text-2xl">
+              ✓
+            </div>
+
+            <p className="text-lg font-semibold">Payment received</p>
+
+            {result?.job && (
+              <p className="mt-1 text-sm text-steel">
+                {result.job.plateNumber} · {formatKES(result.job.paid)}
+              </p>
+            )}
+
+            {result?.mpesaReceiptNumber && (
+              <p className="mt-4 text-sm text-steel">
+                M-Pesa code
+                <br />
+                <strong className="font-mono text-base text-foam">
+                  {result.mpesaReceiptNumber}
+                </strong>
+              </p>
+            )}
+
+            {result?.receipt && (
+              <Link
+                href={`/receipt/${result.receipt.receiptNumber}`}
+                className="btn btn-primary mt-8 w-full"
+              >
+                View receipt
+              </Link>
+            )}
+
+            <button
+              onClick={startOver}
+              className="mt-3 w-full py-3 text-sm text-steel underline"
+            >
+              Pay for another car
+            </button>
+          </section>
+        )}
+
+        {/* ── Failed ─────────────────────────────────── */}
+        {step === "failed" && (
+          <section className="py-10 text-center">
+            <p className="text-lg font-semibold">Payment not completed</p>
+            <p className="mx-auto mt-2 max-w-xs text-sm text-steel">
+              {error ?? "Something went wrong."}
+            </p>
+
+            <button className="btn btn-primary mt-8 w-full" onClick={retry}>
+              Try again
+            </button>
+
+            <p className="mt-6 text-xs text-steel">
+              Still stuck? The attendant can take cash.
             </p>
           </section>
         )}
       </div>
     </main>
+  );
+}
+
+function ItemList({ items }: { items: Job["items"] }) {
+  return (
+    <ul className="divide-y divide-white/10 rounded-xl bg-white/5">
+      {items.map((item) => (
+        <li
+          key={item.id}
+          className="flex items-center justify-between gap-3 px-4 py-3"
+        >
+          <span>{item.name}</span>
+          <span className="shrink-0 font-semibold">{formatKES(item.price)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -290,7 +494,10 @@ function PhoneField({
 }) {
   return (
     <div className="mt-6">
-      <label htmlFor="phone" className="mb-2 block text-sm font-semibold text-steel">
+      <label
+        htmlFor="phone"
+        className="mb-2 block text-sm font-semibold text-steel"
+      >
         M-Pesa number
       </label>
       <input
@@ -299,10 +506,21 @@ function PhoneField({
         inputMode="numeric"
         autoComplete="tel"
         value={phone}
-        onChange={(e) => setPhone(e.target.value)}
+        onChange={(event) => setPhone(event.target.value)}
         placeholder="0712 345 678"
         className="w-full rounded-xl border-2 border-white/15 bg-white/5 px-4 py-4 text-lg text-foam placeholder:text-steel/50"
       />
     </div>
+  );
+}
+
+function BackLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="mt-4 w-full py-3 text-sm text-steel underline"
+    >
+      Different car
+    </button>
   );
 }
