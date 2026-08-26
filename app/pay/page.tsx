@@ -220,14 +220,20 @@ export default function PayPage() {
   }
 
   return (
-    <main className="min-h-screen bg-ink px-5 py-8 text-foam">
+    // flex-1 rather than min-h-screen: the navbar already takes
+    // height off the top, and min-h-screen would push a scrollbar
+    // onto every step of the flow.
+    <main className="flex-1 bg-ink px-5 py-8 text-foam">
       <div className="mx-auto w-full max-w-md">
-        <header className="mb-8">
-          <h1 className="text-xl">Clean Republiq</h1>
-          <p className="text-sm text-steel">
-            {step === "done" ? "Payment complete" : "Pay for your wash"}
-          </p>
-        </header>
+        {/* No brand here — the navbar carries it. This is just the
+            step label, so the customer knows where they are. */}
+        <p className="mb-8 text-sm font-semibold uppercase tracking-[0.16em] text-rinse">
+          {step === "done"
+            ? "Payment complete"
+            : step === "failed"
+              ? "Payment not completed"
+              : "Pay for your wash"}
+        </p>
 
         {/* ── Plate entry ────────────────────────────── */}
         {step === "plate" && (

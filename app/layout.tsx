@@ -1,5 +1,8 @@
+// app/layout.tsx
+
 import type { Metadata, Viewport } from "next";
 import { Archivo, Inter } from "next/font/google";
+import { SiteNav } from "@/components/site-nav";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -32,7 +35,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${archivo.variable} ${inter.variable}`}>
-      <body>{children}</body>
+      {/* Column layout so a page can claim the remaining height with
+          flex-1 instead of min-h-screen, which would overflow by the
+          height of the sticky navbar. */}
+      <body className="flex min-h-screen flex-col bg-foam">
+        <SiteNav />
+        {children}
+      </body>
     </html>
   );
 }

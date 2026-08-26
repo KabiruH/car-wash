@@ -32,7 +32,6 @@ export default async function HomePage() {
   return (
     <>
       <div className="bg-ink text-foam">
-        <SiteHeader invert />
 
         <section className="mx-auto max-w-5xl px-5 py-20 sm:py-28">
           <p className="mb-6 text-sm font-semibold uppercase tracking-[0.2em] text-rinse">

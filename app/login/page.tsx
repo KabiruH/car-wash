@@ -1,7 +1,19 @@
+// app/login/page.tsx
+
 "use client";
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { api, ApiError } from "@/lib/api";
+
+/**
+ * Staff sign in. Not linked from the navbar — staff bookmark it, and
+ * a "Staff sign in" link on a customer-facing site is an invitation
+ * to poke at it.
+ *
+ * Phone rather than email: it's already unique in the users table,
+ * and it's what a cashier in Nairobi knows by heart.
+ */
 
 export default function LoginPage() {
   return (
@@ -28,38 +40,41 @@ function LoginForm() {
 
     setError(null);
     setBusy(true);
+
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, password }),
-      });
+      const user = await api.post<{ id: string; name: string; role: string }>(
+        "/api/auth/login",
+        { phone, password }
+      );
 
-      if (res.status === 401) {
-        setError("That phone number and password don't match");
-        return;
-      }
-      if (!res.ok) throw new Error("login failed");
-
-      const { role } = await res.json();
-      router.push(next ?? (role === "ADMIN" ? "/admin" : "/staff"));
+      router.push(next ?? (user.role === "ADMIN" ? "/admin" : "/staff"));
+      // Without this the navbar keeps rendering the signed-out links
       router.refresh();
-    } catch {
-      setError("Couldn't sign in. Check your connection and try again.");
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Couldn't sign in. Check your connection and try again."
+      );
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-ink px-5 py-12 text-foam">
+    <main className="flex flex-1 items-center justify-center bg-ink px-5 py-16 text-foam">
       <div className="w-full max-w-sm">
         <h1 className="text-2xl">Staff sign in</h1>
-        <p className="mt-1 text-sm text-steel">Clean Republiq Auto Wash</p>
+        <p className="mt-1 text-sm text-steel">
+          Use the number the owner registered for you.
+        </p>
 
         <div className="mt-8 space-y-4">
           <div>
-            <label htmlFor="phone" className="mb-2 block text-sm font-semibold text-steel">
+            <label
+              htmlFor="phone"
+              className="mb-2 block text-sm font-semibold text-steel"
+            >
               Phone number
             </label>
             <input
@@ -68,9 +83,9 @@ function LoginForm() {
               inputMode="numeric"
               autoComplete="username"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full rounded-xl border-2 border-white/15 bg-white/5 px-4 py-4 text-lg placeholder:text-steel/50"
+              onChange={(event) => setPhone(event.target.value)}
               placeholder="0712 345 678"
+              className="w-full rounded-xl border-2 border-white/15 bg-white/5 px-4 py-4 text-lg placeholder:text-steel/50"
             />
           </div>
 
@@ -86,8 +101,8 @@ function LoginForm() {
               type="password"
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && submit()}
+              onChange={(event) => setPassword(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && submit()}
               className="w-full rounded-xl border-2 border-white/15 bg-white/5 px-4 py-4 text-lg"
             />
           </div>
@@ -102,6 +117,10 @@ function LoginForm() {
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>
+
+        <p className="mt-6 text-center text-xs text-steel">
+          Forgot your password? The owner can reset it.
+        </p>
       </div>
     </main>
   );
