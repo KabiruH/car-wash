@@ -96,7 +96,8 @@ model Service {
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
   jobItems JobItem[]
-
+  offersBasedOn Offer[]   @relation("OfferBasis")
+  
   @@index([isActive, sortOrder])
   @@map("services")
 }
@@ -106,13 +107,17 @@ model Offer {
   name        String
   description String?   @db.Text
   price       Decimal   @db.Decimal(10, 2)
-  startsAt    DateTime? @map("starts_at")
-  endsAt      DateTime? @map("ends_at")
-  isActive    Boolean   @default(true) @map("is_active")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  basisServiceId  String?  @map("basis_service_id")
+  discountPercent Decimal? @map("discount_percent") @db.Decimal(5, 2)
 
-  jobItems JobItem[]
+  startsAt  DateTime? @map("starts_at")
+  endsAt    DateTime? @map("ends_at")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  basisService Service?  @relation("OfferBasis", fields: [basisServiceId], references: [id])
+  jobItems     JobItem[]
 
   @@index([isActive, startsAt, endsAt])
   @@map("offers")

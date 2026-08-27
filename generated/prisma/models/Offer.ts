@@ -28,10 +28,12 @@ export type AggregateOffer = {
 
 export type OfferAvgAggregateOutputType = {
   price: runtime.Decimal | null
+  discountPercent: runtime.Decimal | null
 }
 
 export type OfferSumAggregateOutputType = {
   price: runtime.Decimal | null
+  discountPercent: runtime.Decimal | null
 }
 
 export type OfferMinAggregateOutputType = {
@@ -39,6 +41,8 @@ export type OfferMinAggregateOutputType = {
   name: string | null
   description: string | null
   price: runtime.Decimal | null
+  basisServiceId: string | null
+  discountPercent: runtime.Decimal | null
   startsAt: Date | null
   endsAt: Date | null
   isActive: boolean | null
@@ -51,6 +55,8 @@ export type OfferMaxAggregateOutputType = {
   name: string | null
   description: string | null
   price: runtime.Decimal | null
+  basisServiceId: string | null
+  discountPercent: runtime.Decimal | null
   startsAt: Date | null
   endsAt: Date | null
   isActive: boolean | null
@@ -63,6 +69,8 @@ export type OfferCountAggregateOutputType = {
   name: number
   description: number
   price: number
+  basisServiceId: number
+  discountPercent: number
   startsAt: number
   endsAt: number
   isActive: number
@@ -74,10 +82,12 @@ export type OfferCountAggregateOutputType = {
 
 export type OfferAvgAggregateInputType = {
   price?: true
+  discountPercent?: true
 }
 
 export type OfferSumAggregateInputType = {
   price?: true
+  discountPercent?: true
 }
 
 export type OfferMinAggregateInputType = {
@@ -85,6 +95,8 @@ export type OfferMinAggregateInputType = {
   name?: true
   description?: true
   price?: true
+  basisServiceId?: true
+  discountPercent?: true
   startsAt?: true
   endsAt?: true
   isActive?: true
@@ -97,6 +109,8 @@ export type OfferMaxAggregateInputType = {
   name?: true
   description?: true
   price?: true
+  basisServiceId?: true
+  discountPercent?: true
   startsAt?: true
   endsAt?: true
   isActive?: true
@@ -109,6 +123,8 @@ export type OfferCountAggregateInputType = {
   name?: true
   description?: true
   price?: true
+  basisServiceId?: true
+  discountPercent?: true
   startsAt?: true
   endsAt?: true
   isActive?: true
@@ -208,6 +224,8 @@ export type OfferGroupByOutputType = {
   name: string
   description: string | null
   price: runtime.Decimal
+  basisServiceId: string | null
+  discountPercent: runtime.Decimal | null
   startsAt: Date | null
   endsAt: Date | null
   isActive: boolean
@@ -243,11 +261,14 @@ export type OfferWhereInput = {
   name?: Prisma.StringFilter<"Offer"> | string
   description?: Prisma.StringNullableFilter<"Offer"> | string | null
   price?: Prisma.DecimalFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.StringNullableFilter<"Offer"> | string | null
+  discountPercent?: Prisma.DecimalNullableFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeNullableFilter<"Offer"> | Date | string | null
   endsAt?: Prisma.DateTimeNullableFilter<"Offer"> | Date | string | null
   isActive?: Prisma.BoolFilter<"Offer"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Offer"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Offer"> | Date | string
+  basisService?: Prisma.XOR<Prisma.ServiceNullableScalarRelationFilter, Prisma.ServiceWhereInput> | null
   jobItems?: Prisma.JobItemListRelationFilter
 }
 
@@ -256,11 +277,14 @@ export type OfferOrderByWithRelationInput = {
   name?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   price?: Prisma.SortOrder
+  basisServiceId?: Prisma.SortOrderInput | Prisma.SortOrder
+  discountPercent?: Prisma.SortOrderInput | Prisma.SortOrder
   startsAt?: Prisma.SortOrderInput | Prisma.SortOrder
   endsAt?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  basisService?: Prisma.ServiceOrderByWithRelationInput
   jobItems?: Prisma.JobItemOrderByRelationAggregateInput
   _relevance?: Prisma.OfferOrderByRelevanceInput
 }
@@ -273,11 +297,14 @@ export type OfferWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"Offer"> | string
   description?: Prisma.StringNullableFilter<"Offer"> | string | null
   price?: Prisma.DecimalFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.StringNullableFilter<"Offer"> | string | null
+  discountPercent?: Prisma.DecimalNullableFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeNullableFilter<"Offer"> | Date | string | null
   endsAt?: Prisma.DateTimeNullableFilter<"Offer"> | Date | string | null
   isActive?: Prisma.BoolFilter<"Offer"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Offer"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Offer"> | Date | string
+  basisService?: Prisma.XOR<Prisma.ServiceNullableScalarRelationFilter, Prisma.ServiceWhereInput> | null
   jobItems?: Prisma.JobItemListRelationFilter
 }, "id">
 
@@ -286,6 +313,8 @@ export type OfferOrderByWithAggregationInput = {
   name?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   price?: Prisma.SortOrder
+  basisServiceId?: Prisma.SortOrderInput | Prisma.SortOrder
+  discountPercent?: Prisma.SortOrderInput | Prisma.SortOrder
   startsAt?: Prisma.SortOrderInput | Prisma.SortOrder
   endsAt?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
@@ -306,6 +335,8 @@ export type OfferScalarWhereWithAggregatesInput = {
   name?: Prisma.StringWithAggregatesFilter<"Offer"> | string
   description?: Prisma.StringNullableWithAggregatesFilter<"Offer"> | string | null
   price?: Prisma.DecimalWithAggregatesFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.StringNullableWithAggregatesFilter<"Offer"> | string | null
+  discountPercent?: Prisma.DecimalNullableWithAggregatesFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Offer"> | Date | string | null
   endsAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Offer"> | Date | string | null
   isActive?: Prisma.BoolWithAggregatesFilter<"Offer"> | boolean
@@ -318,11 +349,13 @@ export type OfferCreateInput = {
   name: string
   description?: string | null
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Date | string | null
   endsAt?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  basisService?: Prisma.ServiceCreateNestedOneWithoutOffersBasedOnInput
   jobItems?: Prisma.JobItemCreateNestedManyWithoutOfferInput
 }
 
@@ -331,6 +364,8 @@ export type OfferUncheckedCreateInput = {
   name: string
   description?: string | null
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: string | null
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Date | string | null
   endsAt?: Date | string | null
   isActive?: boolean
@@ -344,11 +379,13 @@ export type OfferUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  basisService?: Prisma.ServiceUpdateOneWithoutOffersBasedOnNestedInput
   jobItems?: Prisma.JobItemUpdateManyWithoutOfferNestedInput
 }
 
@@ -357,6 +394,8 @@ export type OfferUncheckedUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -370,6 +409,8 @@ export type OfferCreateManyInput = {
   name: string
   description?: string | null
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: string | null
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Date | string | null
   endsAt?: Date | string | null
   isActive?: boolean
@@ -382,6 +423,7 @@ export type OfferUpdateManyMutationInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -394,11 +436,23 @@ export type OfferUncheckedUpdateManyInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type OfferListRelationFilter = {
+  every?: Prisma.OfferWhereInput
+  some?: Prisma.OfferWhereInput
+  none?: Prisma.OfferWhereInput
+}
+
+export type OfferOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
 }
 
 export type OfferOrderByRelevanceInput = {
@@ -412,6 +466,8 @@ export type OfferCountOrderByAggregateInput = {
   name?: Prisma.SortOrder
   description?: Prisma.SortOrder
   price?: Prisma.SortOrder
+  basisServiceId?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   endsAt?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
@@ -421,6 +477,7 @@ export type OfferCountOrderByAggregateInput = {
 
 export type OfferAvgOrderByAggregateInput = {
   price?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
 }
 
 export type OfferMaxOrderByAggregateInput = {
@@ -428,6 +485,8 @@ export type OfferMaxOrderByAggregateInput = {
   name?: Prisma.SortOrder
   description?: Prisma.SortOrder
   price?: Prisma.SortOrder
+  basisServiceId?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   endsAt?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
@@ -440,6 +499,8 @@ export type OfferMinOrderByAggregateInput = {
   name?: Prisma.SortOrder
   description?: Prisma.SortOrder
   price?: Prisma.SortOrder
+  basisServiceId?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   startsAt?: Prisma.SortOrder
   endsAt?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
@@ -449,11 +510,62 @@ export type OfferMinOrderByAggregateInput = {
 
 export type OfferSumOrderByAggregateInput = {
   price?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
 }
 
 export type OfferNullableScalarRelationFilter = {
   is?: Prisma.OfferWhereInput | null
   isNot?: Prisma.OfferWhereInput | null
+}
+
+export type OfferCreateNestedManyWithoutBasisServiceInput = {
+  create?: Prisma.XOR<Prisma.OfferCreateWithoutBasisServiceInput, Prisma.OfferUncheckedCreateWithoutBasisServiceInput> | Prisma.OfferCreateWithoutBasisServiceInput[] | Prisma.OfferUncheckedCreateWithoutBasisServiceInput[]
+  connectOrCreate?: Prisma.OfferCreateOrConnectWithoutBasisServiceInput | Prisma.OfferCreateOrConnectWithoutBasisServiceInput[]
+  createMany?: Prisma.OfferCreateManyBasisServiceInputEnvelope
+  connect?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+}
+
+export type OfferUncheckedCreateNestedManyWithoutBasisServiceInput = {
+  create?: Prisma.XOR<Prisma.OfferCreateWithoutBasisServiceInput, Prisma.OfferUncheckedCreateWithoutBasisServiceInput> | Prisma.OfferCreateWithoutBasisServiceInput[] | Prisma.OfferUncheckedCreateWithoutBasisServiceInput[]
+  connectOrCreate?: Prisma.OfferCreateOrConnectWithoutBasisServiceInput | Prisma.OfferCreateOrConnectWithoutBasisServiceInput[]
+  createMany?: Prisma.OfferCreateManyBasisServiceInputEnvelope
+  connect?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+}
+
+export type OfferUpdateManyWithoutBasisServiceNestedInput = {
+  create?: Prisma.XOR<Prisma.OfferCreateWithoutBasisServiceInput, Prisma.OfferUncheckedCreateWithoutBasisServiceInput> | Prisma.OfferCreateWithoutBasisServiceInput[] | Prisma.OfferUncheckedCreateWithoutBasisServiceInput[]
+  connectOrCreate?: Prisma.OfferCreateOrConnectWithoutBasisServiceInput | Prisma.OfferCreateOrConnectWithoutBasisServiceInput[]
+  upsert?: Prisma.OfferUpsertWithWhereUniqueWithoutBasisServiceInput | Prisma.OfferUpsertWithWhereUniqueWithoutBasisServiceInput[]
+  createMany?: Prisma.OfferCreateManyBasisServiceInputEnvelope
+  set?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  disconnect?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  delete?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  connect?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  update?: Prisma.OfferUpdateWithWhereUniqueWithoutBasisServiceInput | Prisma.OfferUpdateWithWhereUniqueWithoutBasisServiceInput[]
+  updateMany?: Prisma.OfferUpdateManyWithWhereWithoutBasisServiceInput | Prisma.OfferUpdateManyWithWhereWithoutBasisServiceInput[]
+  deleteMany?: Prisma.OfferScalarWhereInput | Prisma.OfferScalarWhereInput[]
+}
+
+export type OfferUncheckedUpdateManyWithoutBasisServiceNestedInput = {
+  create?: Prisma.XOR<Prisma.OfferCreateWithoutBasisServiceInput, Prisma.OfferUncheckedCreateWithoutBasisServiceInput> | Prisma.OfferCreateWithoutBasisServiceInput[] | Prisma.OfferUncheckedCreateWithoutBasisServiceInput[]
+  connectOrCreate?: Prisma.OfferCreateOrConnectWithoutBasisServiceInput | Prisma.OfferCreateOrConnectWithoutBasisServiceInput[]
+  upsert?: Prisma.OfferUpsertWithWhereUniqueWithoutBasisServiceInput | Prisma.OfferUpsertWithWhereUniqueWithoutBasisServiceInput[]
+  createMany?: Prisma.OfferCreateManyBasisServiceInputEnvelope
+  set?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  disconnect?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  delete?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  connect?: Prisma.OfferWhereUniqueInput | Prisma.OfferWhereUniqueInput[]
+  update?: Prisma.OfferUpdateWithWhereUniqueWithoutBasisServiceInput | Prisma.OfferUpdateWithWhereUniqueWithoutBasisServiceInput[]
+  updateMany?: Prisma.OfferUpdateManyWithWhereWithoutBasisServiceInput | Prisma.OfferUpdateManyWithWhereWithoutBasisServiceInput[]
+  deleteMany?: Prisma.OfferScalarWhereInput | Prisma.OfferScalarWhereInput[]
+}
+
+export type NullableDecimalFieldUpdateOperationsInput = {
+  set?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  increment?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  decrement?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  multiply?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  divide?: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type NullableDateTimeFieldUpdateOperationsInput = {
@@ -476,16 +588,89 @@ export type OfferUpdateOneWithoutJobItemsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.OfferUpdateToOneWithWhereWithoutJobItemsInput, Prisma.OfferUpdateWithoutJobItemsInput>, Prisma.OfferUncheckedUpdateWithoutJobItemsInput>
 }
 
-export type OfferCreateWithoutJobItemsInput = {
+export type OfferCreateWithoutBasisServiceInput = {
   id?: string
   name: string
   description?: string | null
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Date | string | null
   endsAt?: Date | string | null
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  jobItems?: Prisma.JobItemCreateNestedManyWithoutOfferInput
+}
+
+export type OfferUncheckedCreateWithoutBasisServiceInput = {
+  id?: string
+  name: string
+  description?: string | null
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Date | string | null
+  endsAt?: Date | string | null
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  jobItems?: Prisma.JobItemUncheckedCreateNestedManyWithoutOfferInput
+}
+
+export type OfferCreateOrConnectWithoutBasisServiceInput = {
+  where: Prisma.OfferWhereUniqueInput
+  create: Prisma.XOR<Prisma.OfferCreateWithoutBasisServiceInput, Prisma.OfferUncheckedCreateWithoutBasisServiceInput>
+}
+
+export type OfferCreateManyBasisServiceInputEnvelope = {
+  data: Prisma.OfferCreateManyBasisServiceInput | Prisma.OfferCreateManyBasisServiceInput[]
+  skipDuplicates?: boolean
+}
+
+export type OfferUpsertWithWhereUniqueWithoutBasisServiceInput = {
+  where: Prisma.OfferWhereUniqueInput
+  update: Prisma.XOR<Prisma.OfferUpdateWithoutBasisServiceInput, Prisma.OfferUncheckedUpdateWithoutBasisServiceInput>
+  create: Prisma.XOR<Prisma.OfferCreateWithoutBasisServiceInput, Prisma.OfferUncheckedCreateWithoutBasisServiceInput>
+}
+
+export type OfferUpdateWithWhereUniqueWithoutBasisServiceInput = {
+  where: Prisma.OfferWhereUniqueInput
+  data: Prisma.XOR<Prisma.OfferUpdateWithoutBasisServiceInput, Prisma.OfferUncheckedUpdateWithoutBasisServiceInput>
+}
+
+export type OfferUpdateManyWithWhereWithoutBasisServiceInput = {
+  where: Prisma.OfferScalarWhereInput
+  data: Prisma.XOR<Prisma.OfferUpdateManyMutationInput, Prisma.OfferUncheckedUpdateManyWithoutBasisServiceInput>
+}
+
+export type OfferScalarWhereInput = {
+  AND?: Prisma.OfferScalarWhereInput | Prisma.OfferScalarWhereInput[]
+  OR?: Prisma.OfferScalarWhereInput[]
+  NOT?: Prisma.OfferScalarWhereInput | Prisma.OfferScalarWhereInput[]
+  id?: Prisma.StringFilter<"Offer"> | string
+  name?: Prisma.StringFilter<"Offer"> | string
+  description?: Prisma.StringNullableFilter<"Offer"> | string | null
+  price?: Prisma.DecimalFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.StringNullableFilter<"Offer"> | string | null
+  discountPercent?: Prisma.DecimalNullableFilter<"Offer"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.DateTimeNullableFilter<"Offer"> | Date | string | null
+  endsAt?: Prisma.DateTimeNullableFilter<"Offer"> | Date | string | null
+  isActive?: Prisma.BoolFilter<"Offer"> | boolean
+  createdAt?: Prisma.DateTimeFilter<"Offer"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Offer"> | Date | string
+}
+
+export type OfferCreateWithoutJobItemsInput = {
+  id?: string
+  name: string
+  description?: string | null
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Date | string | null
+  endsAt?: Date | string | null
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  basisService?: Prisma.ServiceCreateNestedOneWithoutOffersBasedOnInput
 }
 
 export type OfferUncheckedCreateWithoutJobItemsInput = {
@@ -493,6 +678,8 @@ export type OfferUncheckedCreateWithoutJobItemsInput = {
   name: string
   description?: string | null
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: string | null
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Date | string | null
   endsAt?: Date | string | null
   isActive?: boolean
@@ -521,11 +708,13 @@ export type OfferUpdateWithoutJobItemsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  basisService?: Prisma.ServiceUpdateOneWithoutOffersBasedOnNestedInput
 }
 
 export type OfferUncheckedUpdateWithoutJobItemsInput = {
@@ -533,6 +722,62 @@ export type OfferUncheckedUpdateWithoutJobItemsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  basisServiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type OfferCreateManyBasisServiceInput = {
+  id?: string
+  name: string
+  description?: string | null
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Date | string | null
+  endsAt?: Date | string | null
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type OfferUpdateWithoutBasisServiceInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  jobItems?: Prisma.JobItemUpdateManyWithoutOfferNestedInput
+}
+
+export type OfferUncheckedUpdateWithoutBasisServiceInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  jobItems?: Prisma.JobItemUncheckedUpdateManyWithoutOfferNestedInput
+}
+
+export type OfferUncheckedUpdateManyWithoutBasisServiceInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   startsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -576,11 +821,14 @@ export type OfferSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   name?: boolean
   description?: boolean
   price?: boolean
+  basisServiceId?: boolean
+  discountPercent?: boolean
   startsAt?: boolean
   endsAt?: boolean
   isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  basisService?: boolean | Prisma.Offer$basisServiceArgs<ExtArgs>
   jobItems?: boolean | Prisma.Offer$jobItemsArgs<ExtArgs>
   _count?: boolean | Prisma.OfferCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["offer"]>
@@ -592,6 +840,8 @@ export type OfferSelectScalar = {
   name?: boolean
   description?: boolean
   price?: boolean
+  basisServiceId?: boolean
+  discountPercent?: boolean
   startsAt?: boolean
   endsAt?: boolean
   isActive?: boolean
@@ -599,8 +849,9 @@ export type OfferSelectScalar = {
   updatedAt?: boolean
 }
 
-export type OfferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "startsAt" | "endsAt" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["offer"]>
+export type OfferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "basisServiceId" | "discountPercent" | "startsAt" | "endsAt" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["offer"]>
 export type OfferInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  basisService?: boolean | Prisma.Offer$basisServiceArgs<ExtArgs>
   jobItems?: boolean | Prisma.Offer$jobItemsArgs<ExtArgs>
   _count?: boolean | Prisma.OfferCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -608,6 +859,7 @@ export type OfferInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
 export type $OfferPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Offer"
   objects: {
+    basisService: Prisma.$ServicePayload<ExtArgs> | null
     jobItems: Prisma.$JobItemPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -615,6 +867,8 @@ export type $OfferPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     name: string
     description: string | null
     price: runtime.Decimal
+    basisServiceId: string | null
+    discountPercent: runtime.Decimal | null
     startsAt: Date | null
     endsAt: Date | null
     isActive: boolean
@@ -960,6 +1214,7 @@ readonly fields: OfferFieldRefs;
  */
 export interface Prisma__OfferClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  basisService<T extends Prisma.Offer$basisServiceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Offer$basisServiceArgs<ExtArgs>>): Prisma.Prisma__ServiceClient<runtime.Types.Result.GetResult<Prisma.$ServicePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   jobItems<T extends Prisma.Offer$jobItemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Offer$jobItemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JobItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -994,6 +1249,8 @@ export interface OfferFieldRefs {
   readonly name: Prisma.FieldRef<"Offer", 'String'>
   readonly description: Prisma.FieldRef<"Offer", 'String'>
   readonly price: Prisma.FieldRef<"Offer", 'Decimal'>
+  readonly basisServiceId: Prisma.FieldRef<"Offer", 'String'>
+  readonly discountPercent: Prisma.FieldRef<"Offer", 'Decimal'>
   readonly startsAt: Prisma.FieldRef<"Offer", 'DateTime'>
   readonly endsAt: Prisma.FieldRef<"Offer", 'DateTime'>
   readonly isActive: Prisma.FieldRef<"Offer", 'Boolean'>
@@ -1344,6 +1601,25 @@ export type OfferDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Interna
    * Limit how many Offers to delete.
    */
   limit?: number
+}
+
+/**
+ * Offer.basisService
+ */
+export type Offer$basisServiceArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Service
+   */
+  select?: Prisma.ServiceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Service
+   */
+  omit?: Prisma.ServiceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ServiceInclude<ExtArgs> | null
+  where?: Prisma.ServiceWhereInput
 }
 
 /**

@@ -114,6 +114,8 @@ export const OfferScalarFieldEnum = {
   name: 'name',
   description: 'description',
   price: 'price',
+  basisServiceId: 'basisServiceId',
+  discountPercent: 'discountPercent',
   startsAt: 'startsAt',
   endsAt: 'endsAt',
   isActive: 'isActive',
@@ -270,7 +272,8 @@ export type ServiceOrderByRelevanceFieldEnum = (typeof ServiceOrderByRelevanceFi
 export const OfferOrderByRelevanceFieldEnum = {
   id: 'id',
   name: 'name',
-  description: 'description'
+  description: 'description',
+  basisServiceId: 'basisServiceId'
 } as const
 
 export type OfferOrderByRelevanceFieldEnum = (typeof OfferOrderByRelevanceFieldEnum)[keyof typeof OfferOrderByRelevanceFieldEnum]

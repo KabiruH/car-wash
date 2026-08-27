@@ -4,36 +4,22 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api-auth";
 import { getSession } from "@/lib/auth";
-import { priceProblem } from "@/app/api/services/route";
+import {
+  OFFER_SELECT,
+  liveOfferWhere,
+  parseDate,
+  resolveOfferPrice,
+  serializeOffer,
+} from "@/lib/offers";
 
-const SELECT = {
-  id: true,
-  name: true,
-  description: true,
-  price: true,
-  startsAt: true,
-  endsAt: true,
-  isActive: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
-
-/** Active, and inside its date window if it has one. */
-export function liveOfferWhere(now = new Date()) {
-  return {
-    isActive: true,
-    AND: [
-      { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
-      { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
-    ],
-  };
-}
-
-function parseDate(value: unknown): Date | null | "invalid" {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = new Date(value as string);
-  return Number.isNaN(parsed.getTime()) ? "invalid" : parsed;
-}
+/**
+ * GET  /api/offers?scope=live|all
+ * POST /api/offers
+ *
+ * Priced either directly, or as a percentage off a service. See
+ * resolveOfferPrice in lib/offers.ts for why the maths happens here
+ * rather than in the browser.
+ */
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -46,15 +32,10 @@ export async function GET(request: Request) {
   const offers = await prisma.offer.findMany({
     where: showAll ? {} : liveOfferWhere(),
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: SELECT,
+    select: OFFER_SELECT,
   });
 
-  return NextResponse.json({
-    offers: offers.map((offer) => ({
-      ...offer,
-      price: offer.price.toString(),
-    })),
-  });
+  return NextResponse.json({ offers: offers.map(serializeOffer) });
 }
 
 export async function POST(request: Request) {
@@ -65,6 +46,8 @@ export async function POST(request: Request) {
     name?: string;
     description?: string | null;
     price?: number | string;
+    basisServiceId?: string | null;
+    discountPercent?: number | string | null;
     startsAt?: string | null;
     endsAt?: string | null;
   };
@@ -80,9 +63,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Enter an offer name" }, { status: 400 });
   }
 
-  const badPrice = priceProblem(body.price);
-  if (badPrice) {
-    return NextResponse.json({ error: badPrice }, { status: 400 });
+  const resolved = await resolveOfferPrice(body);
+  if ("error" in resolved) {
+    return NextResponse.json({ error: resolved.error }, { status: 400 });
   }
 
   const startsAt = parseDate(body.startsAt);
@@ -114,12 +97,14 @@ export async function POST(request: Request) {
   const offer = await prisma.offer.create({
     data: {
       name,
-      description: body.description?.trim() || null,
-      price: Number(body.price),
+      description: body.description?.trim() || resolved.autoDescription,
+      price: resolved.price,
+      basisServiceId: resolved.basisServiceId,
+      discountPercent: resolved.discountPercent,
       startsAt,
       endsAt,
     },
-    select: SELECT,
+    select: OFFER_SELECT,
   });
 
   await prisma.auditLog.create({
@@ -131,14 +116,11 @@ export async function POST(request: Request) {
       details: {
         name: offer.name,
         price: offer.price.toString(),
-        startsAt: offer.startsAt,
-        endsAt: offer.endsAt,
+        discountPercent: resolved.discountPercent,
+        basisServiceId: resolved.basisServiceId,
       },
     },
   });
 
-  return NextResponse.json(
-    { offer: { ...offer, price: offer.price.toString() } },
-    { status: 201 }
-  );
+  return NextResponse.json({ offer: serializeOffer(offer) }, { status: 201 });
 }

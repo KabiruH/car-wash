@@ -440,7 +440,7 @@ function UnpaidTab({ isAdmin }: { isAdmin: boolean }) {
 
                     <div className="mt-3 flex gap-2">
                       <button
-                        className="btn btn-primary !min-h-10 flex-1"
+                        className="btn btn-primary min-h-10 flex-1"
                         onClick={() => writeOff(job.id)}
                         disabled={busy || !reason.trim()}
                       >

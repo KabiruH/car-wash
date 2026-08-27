@@ -253,6 +253,7 @@ export type ServiceWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"Service"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Service"> | Date | string
   jobItems?: Prisma.JobItemListRelationFilter
+  offersBasedOn?: Prisma.OfferListRelationFilter
 }
 
 export type ServiceOrderByWithRelationInput = {
@@ -266,6 +267,7 @@ export type ServiceOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   jobItems?: Prisma.JobItemOrderByRelationAggregateInput
+  offersBasedOn?: Prisma.OfferOrderByRelationAggregateInput
   _relevance?: Prisma.ServiceOrderByRelevanceInput
 }
 
@@ -283,6 +285,7 @@ export type ServiceWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Service"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Service"> | Date | string
   jobItems?: Prisma.JobItemListRelationFilter
+  offersBasedOn?: Prisma.OfferListRelationFilter
 }, "id">
 
 export type ServiceOrderByWithAggregationInput = {
@@ -328,6 +331,7 @@ export type ServiceCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   jobItems?: Prisma.JobItemCreateNestedManyWithoutServiceInput
+  offersBasedOn?: Prisma.OfferCreateNestedManyWithoutBasisServiceInput
 }
 
 export type ServiceUncheckedCreateInput = {
@@ -341,6 +345,7 @@ export type ServiceUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   jobItems?: Prisma.JobItemUncheckedCreateNestedManyWithoutServiceInput
+  offersBasedOn?: Prisma.OfferUncheckedCreateNestedManyWithoutBasisServiceInput
 }
 
 export type ServiceUpdateInput = {
@@ -354,6 +359,7 @@ export type ServiceUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   jobItems?: Prisma.JobItemUpdateManyWithoutServiceNestedInput
+  offersBasedOn?: Prisma.OfferUpdateManyWithoutBasisServiceNestedInput
 }
 
 export type ServiceUncheckedUpdateInput = {
@@ -367,6 +373,7 @@ export type ServiceUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   jobItems?: Prisma.JobItemUncheckedUpdateManyWithoutServiceNestedInput
+  offersBasedOn?: Prisma.OfferUncheckedUpdateManyWithoutBasisServiceNestedInput
 }
 
 export type ServiceCreateManyInput = {
@@ -482,6 +489,22 @@ export type IntFieldUpdateOperationsInput = {
   divide?: number
 }
 
+export type ServiceCreateNestedOneWithoutOffersBasedOnInput = {
+  create?: Prisma.XOR<Prisma.ServiceCreateWithoutOffersBasedOnInput, Prisma.ServiceUncheckedCreateWithoutOffersBasedOnInput>
+  connectOrCreate?: Prisma.ServiceCreateOrConnectWithoutOffersBasedOnInput
+  connect?: Prisma.ServiceWhereUniqueInput
+}
+
+export type ServiceUpdateOneWithoutOffersBasedOnNestedInput = {
+  create?: Prisma.XOR<Prisma.ServiceCreateWithoutOffersBasedOnInput, Prisma.ServiceUncheckedCreateWithoutOffersBasedOnInput>
+  connectOrCreate?: Prisma.ServiceCreateOrConnectWithoutOffersBasedOnInput
+  upsert?: Prisma.ServiceUpsertWithoutOffersBasedOnInput
+  disconnect?: Prisma.ServiceWhereInput | boolean
+  delete?: Prisma.ServiceWhereInput | boolean
+  connect?: Prisma.ServiceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ServiceUpdateToOneWithWhereWithoutOffersBasedOnInput, Prisma.ServiceUpdateWithoutOffersBasedOnInput>, Prisma.ServiceUncheckedUpdateWithoutOffersBasedOnInput>
+}
+
 export type ServiceCreateNestedOneWithoutJobItemsInput = {
   create?: Prisma.XOR<Prisma.ServiceCreateWithoutJobItemsInput, Prisma.ServiceUncheckedCreateWithoutJobItemsInput>
   connectOrCreate?: Prisma.ServiceCreateOrConnectWithoutJobItemsInput
@@ -498,6 +521,74 @@ export type ServiceUpdateOneWithoutJobItemsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ServiceUpdateToOneWithWhereWithoutJobItemsInput, Prisma.ServiceUpdateWithoutJobItemsInput>, Prisma.ServiceUncheckedUpdateWithoutJobItemsInput>
 }
 
+export type ServiceCreateWithoutOffersBasedOnInput = {
+  id?: string
+  name: string
+  description?: string | null
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  vehicleCategory?: $Enums.VehicleCategory | null
+  isActive?: boolean
+  sortOrder?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  jobItems?: Prisma.JobItemCreateNestedManyWithoutServiceInput
+}
+
+export type ServiceUncheckedCreateWithoutOffersBasedOnInput = {
+  id?: string
+  name: string
+  description?: string | null
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
+  vehicleCategory?: $Enums.VehicleCategory | null
+  isActive?: boolean
+  sortOrder?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  jobItems?: Prisma.JobItemUncheckedCreateNestedManyWithoutServiceInput
+}
+
+export type ServiceCreateOrConnectWithoutOffersBasedOnInput = {
+  where: Prisma.ServiceWhereUniqueInput
+  create: Prisma.XOR<Prisma.ServiceCreateWithoutOffersBasedOnInput, Prisma.ServiceUncheckedCreateWithoutOffersBasedOnInput>
+}
+
+export type ServiceUpsertWithoutOffersBasedOnInput = {
+  update: Prisma.XOR<Prisma.ServiceUpdateWithoutOffersBasedOnInput, Prisma.ServiceUncheckedUpdateWithoutOffersBasedOnInput>
+  create: Prisma.XOR<Prisma.ServiceCreateWithoutOffersBasedOnInput, Prisma.ServiceUncheckedCreateWithoutOffersBasedOnInput>
+  where?: Prisma.ServiceWhereInput
+}
+
+export type ServiceUpdateToOneWithWhereWithoutOffersBasedOnInput = {
+  where?: Prisma.ServiceWhereInput
+  data: Prisma.XOR<Prisma.ServiceUpdateWithoutOffersBasedOnInput, Prisma.ServiceUncheckedUpdateWithoutOffersBasedOnInput>
+}
+
+export type ServiceUpdateWithoutOffersBasedOnInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  vehicleCategory?: Prisma.NullableEnumVehicleCategoryFieldUpdateOperationsInput | $Enums.VehicleCategory | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  jobItems?: Prisma.JobItemUpdateManyWithoutServiceNestedInput
+}
+
+export type ServiceUncheckedUpdateWithoutOffersBasedOnInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  vehicleCategory?: Prisma.NullableEnumVehicleCategoryFieldUpdateOperationsInput | $Enums.VehicleCategory | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  jobItems?: Prisma.JobItemUncheckedUpdateManyWithoutServiceNestedInput
+}
+
 export type ServiceCreateWithoutJobItemsInput = {
   id?: string
   name: string
@@ -508,6 +599,7 @@ export type ServiceCreateWithoutJobItemsInput = {
   sortOrder?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  offersBasedOn?: Prisma.OfferCreateNestedManyWithoutBasisServiceInput
 }
 
 export type ServiceUncheckedCreateWithoutJobItemsInput = {
@@ -520,6 +612,7 @@ export type ServiceUncheckedCreateWithoutJobItemsInput = {
   sortOrder?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  offersBasedOn?: Prisma.OfferUncheckedCreateNestedManyWithoutBasisServiceInput
 }
 
 export type ServiceCreateOrConnectWithoutJobItemsInput = {
@@ -548,6 +641,7 @@ export type ServiceUpdateWithoutJobItemsInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  offersBasedOn?: Prisma.OfferUpdateManyWithoutBasisServiceNestedInput
 }
 
 export type ServiceUncheckedUpdateWithoutJobItemsInput = {
@@ -560,6 +654,7 @@ export type ServiceUncheckedUpdateWithoutJobItemsInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  offersBasedOn?: Prisma.OfferUncheckedUpdateManyWithoutBasisServiceNestedInput
 }
 
 
@@ -569,10 +664,12 @@ export type ServiceUncheckedUpdateWithoutJobItemsInput = {
 
 export type ServiceCountOutputType = {
   jobItems: number
+  offersBasedOn: number
 }
 
 export type ServiceCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   jobItems?: boolean | ServiceCountOutputTypeCountJobItemsArgs
+  offersBasedOn?: boolean | ServiceCountOutputTypeCountOffersBasedOnArgs
 }
 
 /**
@@ -592,6 +689,13 @@ export type ServiceCountOutputTypeCountJobItemsArgs<ExtArgs extends runtime.Type
   where?: Prisma.JobItemWhereInput
 }
 
+/**
+ * ServiceCountOutputType without action
+ */
+export type ServiceCountOutputTypeCountOffersBasedOnArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.OfferWhereInput
+}
+
 
 export type ServiceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -604,6 +708,7 @@ export type ServiceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   createdAt?: boolean
   updatedAt?: boolean
   jobItems?: boolean | Prisma.Service$jobItemsArgs<ExtArgs>
+  offersBasedOn?: boolean | Prisma.Service$offersBasedOnArgs<ExtArgs>
   _count?: boolean | Prisma.ServiceCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["service"]>
 
@@ -624,6 +729,7 @@ export type ServiceSelectScalar = {
 export type ServiceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "vehicleCategory" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["service"]>
 export type ServiceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   jobItems?: boolean | Prisma.Service$jobItemsArgs<ExtArgs>
+  offersBasedOn?: boolean | Prisma.Service$offersBasedOnArgs<ExtArgs>
   _count?: boolean | Prisma.ServiceCountOutputTypeDefaultArgs<ExtArgs>
 }
 
@@ -631,6 +737,7 @@ export type $ServicePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
   name: "Service"
   objects: {
     jobItems: Prisma.$JobItemPayload<ExtArgs>[]
+    offersBasedOn: Prisma.$OfferPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -983,6 +1090,7 @@ readonly fields: ServiceFieldRefs;
 export interface Prisma__ServiceClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   jobItems<T extends Prisma.Service$jobItemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Service$jobItemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JobItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  offersBasedOn<T extends Prisma.Service$offersBasedOnArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Service$offersBasedOnArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OfferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1390,6 +1498,30 @@ export type Service$jobItemsArgs<ExtArgs extends runtime.Types.Extensions.Intern
   take?: number
   skip?: number
   distinct?: Prisma.JobItemScalarFieldEnum | Prisma.JobItemScalarFieldEnum[]
+}
+
+/**
+ * Service.offersBasedOn
+ */
+export type Service$offersBasedOnArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Offer
+   */
+  select?: Prisma.OfferSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Offer
+   */
+  omit?: Prisma.OfferOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.OfferInclude<ExtArgs> | null
+  where?: Prisma.OfferWhereInput
+  orderBy?: Prisma.OfferOrderByWithRelationInput | Prisma.OfferOrderByWithRelationInput[]
+  cursor?: Prisma.OfferWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.OfferScalarFieldEnum | Prisma.OfferScalarFieldEnum[]
 }
 
 /**

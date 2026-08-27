@@ -3,31 +3,22 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api-auth";
-import { priceProblem } from "@/app/api/services/route";
+import {
+  OFFER_SELECT,
+  parseDate,
+  resolveOfferPrice,
+  serializeOffer,
+} from "@/lib/offers";
 
 /**
  * GET    /api/offers/:id
- * PATCH  /api/offers/:id
+ * PATCH  /api/offers/:id   name, description, price or %, dates, isActive
  * DELETE /api/offers/:id   deactivates if used, deletes if never used
+ *
+ * PATCH accepts the same two pricing shapes as POST, so an admin can
+ * change "20% off" to "30% off" and have the figure recomputed rather
+ * than working it out on paper.
  */
-
-const SELECT = {
-  id: true,
-  name: true,
-  description: true,
-  price: true,
-  startsAt: true,
-  endsAt: true,
-  isActive: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
-
-function parseDate(value: unknown): Date | null | "invalid" {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = new Date(value as string);
-  return Number.isNaN(parsed.getTime()) ? "invalid" : parsed;
-}
 
 export async function GET(
   _request: Request,
@@ -35,15 +26,16 @@ export async function GET(
 ) {
   const { id } = await params;
 
-  const offer = await prisma.offer.findUnique({ where: { id }, select: SELECT });
+  const offer = await prisma.offer.findUnique({
+    where: { id },
+    select: OFFER_SELECT,
+  });
 
   if (!offer) {
     return NextResponse.json({ error: "Offer not found" }, { status: 404 });
   }
 
-  return NextResponse.json({
-    offer: { ...offer, price: offer.price.toString() },
-  });
+  return NextResponse.json({ offer: serializeOffer(offer) });
 }
 
 export async function PATCH(
@@ -59,6 +51,8 @@ export async function PATCH(
     name?: string;
     description?: string | null;
     price?: number | string;
+    basisServiceId?: string | null;
+    discountPercent?: number | string | null;
     startsAt?: string | null;
     endsAt?: string | null;
     isActive?: boolean;
@@ -72,7 +66,14 @@ export async function PATCH(
 
   const existing = await prisma.offer.findUnique({
     where: { id },
-    select: { id: true, name: true, price: true, startsAt: true, endsAt: true },
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      startsAt: true,
+      endsAt: true,
+      discountPercent: true,
+    },
   });
 
   if (!existing) {
@@ -81,6 +82,7 @@ export async function PATCH(
 
   const data: Record<string, unknown> = {};
 
+  // ── Name ──────────────────────────────────────────────
   if (body.name !== undefined) {
     const name = body.name.trim();
     if (!name) {
@@ -106,12 +108,32 @@ export async function PATCH(
     data.description = body.description?.trim() || null;
   }
 
-  if (body.price !== undefined) {
-    const bad = priceProblem(body.price);
-    if (bad) return NextResponse.json({ error: bad }, { status: 400 });
-    data.price = Number(body.price);
+  // ── Pricing ───────────────────────────────────────────
+  // Only touched when the request actually carries pricing fields,
+  // so a bare { isActive: false } toggle doesn't have to resend the
+  // price and can't accidentally clear the percentage.
+  const touchesPricing =
+    body.price !== undefined ||
+    body.basisServiceId !== undefined ||
+    body.discountPercent !== undefined;
+
+  if (touchesPricing) {
+    const resolved = await resolveOfferPrice(body);
+    if ("error" in resolved) {
+      return NextResponse.json({ error: resolved.error }, { status: 400 });
+    }
+
+    data.price = resolved.price;
+    data.basisServiceId = resolved.basisServiceId;
+    data.discountPercent = resolved.discountPercent;
+
+    // Refresh the generated blurb unless the admin wrote their own
+    if (body.description === undefined && resolved.autoDescription) {
+      data.description = resolved.autoDescription;
+    }
   }
 
+  // ── Dates ─────────────────────────────────────────────
   if (body.startsAt !== undefined) {
     const parsed = parseDate(body.startsAt);
     if (parsed === "invalid") {
@@ -138,7 +160,9 @@ export async function PATCH(
 
   // Check the window against whichever values end up applying
   const startsAt =
-    data.startsAt !== undefined ? (data.startsAt as Date | null) : existing.startsAt;
+    data.startsAt !== undefined
+      ? (data.startsAt as Date | null)
+      : existing.startsAt;
   const endsAt =
     data.endsAt !== undefined ? (data.endsAt as Date | null) : existing.endsAt;
 
@@ -152,7 +176,7 @@ export async function PATCH(
   const offer = await prisma.offer.update({
     where: { id },
     data,
-    select: SELECT,
+    select: OFFER_SELECT,
   });
 
   const priceChanged =
@@ -167,15 +191,18 @@ export async function PATCH(
       details: {
         changed: Object.keys(data),
         ...(priceChanged
-          ? { from: existing.price.toString(), to: offer.price.toString() }
+          ? {
+              from: existing.price.toString(),
+              to: offer.price.toString(),
+              fromPercent: existing.discountPercent?.toString() ?? null,
+              toPercent: offer.discountPercent?.toString() ?? null,
+            }
           : {}),
       },
     },
   });
 
-  return NextResponse.json({
-    offer: { ...offer, price: offer.price.toString() },
-  });
+  return NextResponse.json({ offer: serializeOffer(offer) });
 }
 
 export async function DELETE(
@@ -196,6 +223,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Offer not found" }, { status: 404 });
   }
 
+  // Used on a job? The row can never leave — receipts depend on it.
   const timesUsed = await prisma.jobItem.count({ where: { offerId: id } });
 
   if (timesUsed > 0) {
@@ -206,18 +234,17 @@ export async function DELETE(
       );
     }
 
-    await prisma.$transaction([
-      prisma.offer.update({ where: { id }, data: { isActive: false } }),
-      prisma.auditLog.create({
-        data: {
-          userId: auth.session.userId,
-          action: "OFFER_DEACTIVATED",
-          entityType: "Offer",
-          entityId: id,
-          details: { name: offer.name, timesUsed },
-        },
-      }),
-    ]);
+    await prisma.offer.update({ where: { id }, data: { isActive: false } });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: auth.session.userId,
+        action: "OFFER_DEACTIVATED",
+        entityType: "Offer",
+        entityId: id,
+        details: { name: offer.name, timesUsed },
+      },
+    });
 
     return NextResponse.json({
       deactivated: true,
@@ -226,18 +253,17 @@ export async function DELETE(
     });
   }
 
-  await prisma.$transaction([
-    prisma.offer.delete({ where: { id } }),
-    prisma.auditLog.create({
-      data: {
-        userId: auth.session.userId,
-        action: "OFFER_DELETED",
-        entityType: "Offer",
-        entityId: id,
-        details: { name: offer.name },
-      },
-    }),
-  ]);
+  await prisma.offer.delete({ where: { id } });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: auth.session.userId,
+      action: "OFFER_DELETED",
+      entityType: "Offer",
+      entityId: id,
+      details: { name: offer.name },
+    },
+  });
 
   return NextResponse.json({ deactivated: false, deleted: true });
 }
