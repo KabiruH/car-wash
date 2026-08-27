@@ -221,7 +221,7 @@ export default function AdminDashboardPage() {
               { label: "M-Pesa", value: weekMpesa, color: PALETTE.rinse },
               { label: "Cash", value: weekCash, color: PALETTE.plate },
             ]}
-            centreLabel="Cash to reconcile"
+            centreLabel="Cash at hand"
             centreValue={formatKES(weekCash)}
           />
         </Panel>
