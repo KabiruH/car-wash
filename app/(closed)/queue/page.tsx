@@ -1,4 +1,4 @@
-// app/staff/page.tsx
+// app/queue/page.tsx
 
 "use client";
 
@@ -7,8 +7,7 @@ import { api } from "@/lib/api";
 import { formatKES } from "@/lib/format";
 import { JobCard } from "@/components/staff/job-card";
 import { NewJobForm } from "@/components/staff/new-job-form";
-import type { Job, ServiceOption, SessionUser } from "@/lib/types";
-
+import type { Job, OfferOption, ServiceOption, SessionUser } from "@/lib/types";
 /**
  * The screen the business runs on.
  *
@@ -31,6 +30,7 @@ export default function StaffQueuePage() {
   const [loading, setLoading] = useState(true);
   const [showNew, setShowNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offers, setOffers] = useState<OfferOption[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -48,12 +48,15 @@ export default function StaffQueuePage() {
   useEffect(() => {
     (async () => {
       try {
-        const [serviceData, me] = await Promise.all([
+          const [serviceData, offerData, me] = await Promise.all([
           api.get<{ services: ServiceOption[] }>("/api/services"),
+          api.get<{ offers: OfferOption[] }>("/api/offers?scope=live"),
           api.get<SessionUser>("/api/auth/me"),
         ]);
         setServices(serviceData.services);
+        setOffers(offerData.offers);
         setUser(me);
+
       } catch {
         // Layout already guarantees a session; a failure here is
         // transient and the next poll will not depend on it
@@ -103,6 +106,7 @@ export default function StaffQueuePage() {
       {showNew && (
         <NewJobForm
           services={services}
+          offers={offers}
           onCancel={() => setShowNew(false)}
           onCreated={() => {
             setShowNew(false);
@@ -127,6 +131,7 @@ export default function StaffQueuePage() {
                 key={job.id}
                 job={job}
                 services={services}
+                offers={offers}
                 isAdmin={user?.role === "ADMIN"}
                 onChanged={load}
               />
@@ -147,6 +152,7 @@ export default function StaffQueuePage() {
                 job={job}
                 services={services}
                 isAdmin={user?.role === "ADMIN"}
+                offers={offers}
                 onChanged={load}
               />
             ))}

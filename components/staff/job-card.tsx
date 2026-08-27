@@ -5,7 +5,11 @@
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { formatKES, formatPhone, elapsed } from "@/lib/format";
-import type { Job, ServiceOption } from "@/lib/types";
+import {
+  ServicePicker,
+  useSelectionHandlers,
+} from "@/components/staff/service-picker";
+import type { Job, OfferOption, ServiceOption } from "@/lib/types";
 
 /**
  * One car, one card. Sized for a tablet used with damp hands:
@@ -16,24 +20,42 @@ import type { Job, ServiceOption } from "@/lib/types";
 type Props = {
   job: Job;
   services: ServiceOption[];
+  offers: OfferOption[];
   isAdmin: boolean;
   onChanged: () => void;
 };
 
 type Panel = "none" | "add" | "cash" | "writeoff";
 
-export function JobCard({ job, services, isAdmin, onChanged }: Props) {
+export function JobCard({ job, services, offers, isAdmin, onChanged }: Props) {
   const [panel, setPanel] = useState<Panel>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [picked, setPicked] = useState<string[]>([]);
+  const [pickedServices, setPickedServices] = useState<string[]>([]);
+  const [pickedOffers, setPickedOffers] = useState<string[]>([]);
   const [cashAmount, setCashAmount] = useState("");
   const [reason, setReason] = useState("");
   const [phone, setPhone] = useState(job.customerPhone ?? "");
 
+  const { toggleService, toggleOffer } = useSelectionHandlers({
+    offers,
+    setSelectedServices: setPickedServices,
+    setSelectedOffers: setPickedOffers,
+  });
+
   const balance = Number(job.balance);
   const inService = job.status === "IN_SERVICE";
+  const nothingPicked =
+    pickedServices.length === 0 && pickedOffers.length === 0;
+
+  const addTotal =
+    services
+      .filter((service) => pickedServices.includes(service.id))
+      .reduce((sum, service) => sum + Number(service.price), 0) +
+    offers
+      .filter((offer) => pickedOffers.includes(offer.id))
+      .reduce((sum, offer) => sum + Number(offer.price), 0);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -41,7 +63,8 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
     try {
       await action();
       setPanel("none");
-      setPicked([]);
+      setPickedServices([]);
+      setPickedOffers([]);
       setCashAmount("");
       setReason("");
       onChanged();
@@ -62,7 +85,10 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
 
   const addItems = () =>
     run(() =>
-      api.post(`/api/jobs/${job.id}/items`, { serviceIds: picked })
+      api.post(`/api/jobs/${job.id}/items`, {
+        serviceIds: pickedServices,
+        offerIds: pickedOffers,
+      })
     );
 
   const recordCash = () =>
@@ -195,52 +221,36 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
 
       {/* ── Add services ──────────────────────────────── */}
       {panel === "add" && (
-        <Panel>
-          <p className="mb-2 text-sm font-semibold">
+        <PanelBox>
+          <p className="mb-3 text-sm font-semibold">
             What else was done to this car?
           </p>
 
-          <div className="grid gap-2 sm:grid-cols-2">
-            {services.map((service) => {
-              const on = picked.includes(service.id);
-              return (
-                <button
-                  key={service.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() =>
-                    setPicked((prev) =>
-                      on
-                        ? prev.filter((id) => id !== service.id)
-                        : [...prev, service.id]
-                    )
-                  }
-                  className={`flex items-center justify-between gap-2 rounded-lg border-2 px-3 py-3 text-left text-sm ${
-                    on ? "border-rinse bg-rinse/10" : "border-steel/30"
-                  }`}
-                >
-                  <span>{service.name}</span>
-                  <span className="shrink-0 font-semibold">
-                    {formatKES(service.price)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <ServicePicker
+            services={services}
+            offers={offers}
+            selectedServices={pickedServices}
+            selectedOffers={pickedOffers}
+            onToggleService={toggleService}
+            onToggleOffer={toggleOffer}
+            columns={1}
+          />
 
           <button
             className="btn btn-primary mt-3 w-full"
             onClick={addItems}
-            disabled={busy || picked.length === 0}
+            disabled={busy || nothingPicked}
           >
-            Add to bill
+            {nothingPicked
+              ? "Add to bill"
+              : `Add ${formatKES(addTotal)} to bill`}
           </button>
-        </Panel>
+        </PanelBox>
       )}
 
       {/* ── Cash ──────────────────────────────────────── */}
       {panel === "cash" && (
-        <Panel>
+        <PanelBox>
           <p className="mb-2 text-sm font-semibold">
             Cash received — recorded against your name
           </p>
@@ -251,7 +261,7 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
             value={cashAmount}
             onChange={(event) => setCashAmount(event.target.value)}
             placeholder={`Full balance (${formatKES(job.balance)})`}
-            className="w-full rounded-lg border-2 border-steel/30 px-3 py-3 text-lg"
+            className="input"
           />
           <p className="mt-1 text-xs text-deep/60">
             Leave blank to settle the full balance. Part payments are
@@ -265,12 +275,12 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
           >
             Record cash
           </button>
-        </Panel>
+        </PanelBox>
       )}
 
       {/* ── Write off ─────────────────────────────────── */}
       {panel === "writeoff" && (
-        <Panel>
+        <PanelBox>
           <p className="mb-2 text-sm font-semibold">
             Write off {formatKES(job.balance)}?
           </p>
@@ -283,7 +293,7 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             placeholder="Reason — e.g. drove off before paying"
-            className="w-full rounded-lg border-2 border-steel/30 px-3 py-3"
+            className="input"
           />
 
           <button
@@ -293,7 +303,7 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
           >
             Confirm write-off
           </button>
-        </Panel>
+        </PanelBox>
       )}
 
       {/* Phone capture — needed before an M-Pesa prompt can be sent */}
@@ -308,7 +318,7 @@ export function JobCard({ job, services, isAdmin, onChanged }: Props) {
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="0712 345 678"
-            className="w-full rounded-lg border-2 border-steel/30 px-3 py-2"
+            className="input"
           />
         </div>
       )}
@@ -348,7 +358,7 @@ function Action({
   );
 }
 
-function Panel({ children }: { children: React.ReactNode }) {
+function PanelBox({ children }: { children: React.ReactNode }) {
   return (
     <div className="mt-4 rounded-xl border border-steel/30 bg-foam p-3">
       {children}

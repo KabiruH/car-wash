@@ -6,7 +6,11 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { normalizePlate, plateError } from "@/lib/plate";
 import { formatKES, formatPhone } from "@/lib/format";
-import type { ServiceOption } from "@/lib/types";
+import {
+  ServicePicker,
+  useSelectionHandlers,
+} from "@/components/staff/service-picker";
+import type { OfferOption, ServiceOption } from "@/lib/types";
 
 /**
  * Logging a car in. The attendant does this as the car rolls in, so
@@ -25,25 +29,41 @@ type Suggestion = {
 
 export function NewJobForm({
   services,
+  offers,
   onCreated,
   onCancel,
 }: {
   services: ServiceOption[];
+  offers: OfferOption[];
   onCreated: () => void;
   onCancel: () => void;
 }) {
   const [plate, setPlate] = useState("");
   const [phone, setPhone] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [selectedOffers, setSelectedOffers] = useState<string[]>([]);
   const [note, setNote] = useState("");
 
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const total = services
-    .filter((service) => picked.includes(service.id))
-    .reduce((sum, service) => sum + Number(service.price), 0);
+  const { toggleService, toggleOffer } = useSelectionHandlers({
+    offers,
+    setSelectedServices,
+    setSelectedOffers,
+  });
+
+  const total =
+    services
+      .filter((service) => selectedServices.includes(service.id))
+      .reduce((sum, service) => sum + Number(service.price), 0) +
+    offers
+      .filter((offer) => selectedOffers.includes(offer.id))
+      .reduce((sum, offer) => sum + Number(offer.price), 0);
+
+  const nothingPicked =
+    selectedServices.length === 0 && selectedOffers.length === 0;
 
   // ── Plate autocomplete ────────────────────────────────
   useEffect(() => {
@@ -73,7 +93,7 @@ export function NewJobForm({
     const problem = plateError(plate);
     if (problem) return setError(problem);
 
-    if (picked.length === 0) {
+    if (nothingPicked) {
       return setError("Choose at least one service");
     }
 
@@ -84,7 +104,8 @@ export function NewJobForm({
       await api.post("/api/jobs", {
         plate: normalizePlate(plate),
         phone: phone || null,
-        serviceIds: picked,
+        serviceIds: selectedServices,
+        offerIds: selectedOffers,
         note: note || undefined,
       });
       onCreated();
@@ -151,34 +172,16 @@ export function NewJobForm({
         </ul>
       )}
 
-      {/* Services */}
-      <p className="mb-2 mt-5 text-sm font-semibold">Services</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {services.map((service) => {
-          const on = picked.includes(service.id);
-          return (
-            <button
-              key={service.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() =>
-                setPicked((prev) =>
-                  on
-                    ? prev.filter((id) => id !== service.id)
-                    : [...prev, service.id]
-                )
-              }
-              className={`flex min-h-14 items-center justify-between gap-2 rounded-lg border-2 px-3 py-2 text-left text-sm ${
-                on ? "border-rinse bg-rinse/10" : "border-steel/30"
-              }`}
-            >
-              <span>{service.name}</span>
-              <span className="shrink-0 font-semibold">
-                {formatKES(service.price)}
-              </span>
-            </button>
-          );
-        })}
+      {/* What the car is getting */}
+      <div className="mt-5">
+        <ServicePicker
+          services={services}
+          offers={offers}
+          selectedServices={selectedServices}
+          selectedOffers={selectedOffers}
+          onToggleService={toggleService}
+          onToggleOffer={toggleOffer}
+        />
       </div>
 
       {/* Optional extras */}
@@ -197,7 +200,7 @@ export function NewJobForm({
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="0712 345 678"
-            className="w-full rounded-lg border-2 border-steel/30 px-3 py-3"
+            className="input"
           />
         </div>
 
@@ -210,7 +213,7 @@ export function NewJobForm({
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="e.g. scratch on left door"
-            className="w-full rounded-lg border-2 border-steel/30 px-3 py-3"
+            className="input"
           />
         </div>
       </div>
@@ -222,7 +225,7 @@ export function NewJobForm({
         <button
           className="btn btn-primary"
           onClick={create}
-          disabled={busy || picked.length === 0}
+          disabled={busy || nothingPicked}
         >
           {busy ? "Starting…" : "Start wash"}
         </button>

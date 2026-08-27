@@ -202,3 +202,40 @@
     opacity: 0;
   }
 }
+
+/* Add to the end of app/globals.css */
+
+/*
+ * Print rules. The browser's own dialogue handles paper size and
+ * "save as PDF", so a PDF library would be weight for nothing.
+ */
+@media print {
+  /* The navbar is fixed and would repeat on every page */
+  header.sticky {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    font-size: 11pt;
+  }
+
+  /* Repeat table headers across page breaks — a three-page payment
+     list with headers only on page one is unreadable */
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  @page {
+    margin: 15mm;
+  }
+}
