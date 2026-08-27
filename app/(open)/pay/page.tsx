@@ -10,22 +10,11 @@ import { formatKES, phoneError } from "@/lib/format";
 import type {
   Job,
   LookupResponse,
+  OfferOption,
   PaymentStatusResponse,
   ServiceOption,
   StkResponse,
 } from "@/lib/types";
-
-/**
- * The QR target. Stickers around the wash all point here.
- *
- * Flow:
- *   plate -> lookup
- *     open job found   -> read-only bill -> pay
- *     nothing found    -> customer declares services -> pay
- *   pay -> STK push -> poll status -> receipt
- *
- * Everything is sized for one hand, in sunlight, next to a wet car.
- */
 
 type Step = "plate" | "bill" | "declare" | "waiting" | "done" | "failed";
 
@@ -41,8 +30,9 @@ export default function PayPage() {
 
   const [job, setJob] = useState<Job | null>(null);
   const [services, setServices] = useState<ServiceOption[]>([]);
-  const [offers, setOffers] = useState<ServiceOption[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [offers, setOffers] = useState<OfferOption[]>([]);
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [selectedOffers, setSelectedOffers] = useState<string[]>([]);
 
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [result, setResult] = useState<PaymentStatusResponse | null>(null);
@@ -50,12 +40,83 @@ export default function PayPage() {
 
   const pollStarted = useRef<number>(0);
 
-  const allOptions = [...services, ...offers];
-  const selectedTotal = allOptions
-    .filter((option) => selected.includes(option.id))
-    .reduce((sum, option) => sum + Number(option.price), 0);
+  const selectedTotal =
+    services
+      .filter((service) => selectedServices.includes(service.id))
+      .reduce((sum, service) => sum + Number(service.price), 0) +
+    offers
+      .filter((offer) => selectedOffers.includes(offer.id))
+      .reduce((sum, offer) => sum + Number(offer.price), 0);
+
+  // What they'd have paid without the promos they picked
+  const wouldHavePaid = offers
+    .filter(
+      (offer) => selectedOffers.includes(offer.id) && offer.basisService
+    )
+    .reduce(
+      (sum, offer) =>
+        sum + (Number(offer.basisService!.price) - Number(offer.price)),
+      0
+    );
+
+      const headline = offers.reduce<OfferOption | null>((best, offer) => {
+    if (!best) return offer;
+    return Number(offer.discountPercent ?? 0) > Number(best.discountPercent ?? 0)
+      ? offer
+      : best;
+  }, null);
+
+  const headlinePercent = Number(headline?.discountPercent ?? 0);
+  const headlineService = headline?.basisService?.name ?? headline?.name ?? "";
 
   const amountDue = job ? Number(job.balance) : selectedTotal;
+  const nothingPicked =
+    selectedServices.length === 0 && selectedOffers.length === 0;
+
+  /**
+   * Picking "Full wash — 20% off" and "Full wash" would bill the same
+   * wash twice. Selecting one clears the other.
+   */
+   const offerForService = new Map(
+    offers
+      .filter((offer) => offer.basisServiceId)
+      .map((offer) => [offer.basisServiceId!, offer])
+  );
+
+  function toggleOffer(offer: OfferOption) {
+    setSelectedOffers((previous) =>
+      previous.includes(offer.id)
+        ? previous.filter((id) => id !== offer.id)
+        : [...previous, offer.id]
+    );
+  }
+
+  function toggleService(service: ServiceOption) {
+    if (offerForService.has(service.id)) return;
+
+    setSelectedServices((previous) =>
+      previous.includes(service.id)
+        ? previous.filter((id) => id !== service.id)
+        : [...previous, service.id]
+    );
+  }
+
+    useEffect(() => {
+    setSelectedServices((previous) =>
+      previous.filter((id) => !offerForService.has(id))
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offers]);
+
+    // Offers are public, so fetch them before the plate is known —
+  // a customer who sees "40% off Full wash" while typing is the
+  // whole point of running a promo.
+  useEffect(() => {
+    api
+      .get<{ offers: OfferOption[] }>("/api/offers?scope=live")
+      .then((data) => setOffers(data.offers))
+      .catch(() => undefined);
+  }, []);
 
   // ── Step 1: plate lookup ──────────────────────────────
   async function lookup() {
@@ -96,7 +157,6 @@ export default function PayPage() {
 
       if (data.job) {
         setJob(data.job);
-        // Prefill the number the attendant already took
         if (data.job.customerPhone) setPhone(data.job.customerPhone);
         setStep("bill");
         return;
@@ -121,7 +181,7 @@ export default function PayPage() {
     const problem = phoneError(phone);
     if (problem) return setError(problem);
 
-    if (!job && selected.length === 0) {
+    if (!job && nothingPicked) {
       return setError("Choose at least one service");
     }
 
@@ -129,20 +189,12 @@ export default function PayPage() {
     setBusy(true);
 
     try {
-      const serviceIds = services
-        .filter((service) => selected.includes(service.id))
-        .map((service) => service.id);
-
-      const offerIds = offers
-        .filter((offer) => selected.includes(offer.id))
-        .map((offer) => offer.id);
-
       const data = await api.post<StkResponse>("/api/payments/stk", {
         plate: normalizePlate(plate),
         phone,
         jobId: job?.id ?? null,
-        serviceIds: job ? null : serviceIds,
-        offerIds: job ? null : offerIds,
+        serviceIds: job ? null : selectedServices,
+        offerIds: job ? null : selectedOffers,
       });
 
       setPaymentId(data.paymentId);
@@ -184,7 +236,6 @@ export default function PayPage() {
         return;
       }
 
-      // Still pending — give up after two minutes
       if (Date.now() - pollStarted.current > POLL_TIMEOUT_MS) {
         setError("No response from M-Pesa. Try again or pay the attendant.");
         setStep("failed");
@@ -213,20 +264,16 @@ export default function PayPage() {
     setPlate("");
     setPhone("");
     setJob(null);
-    setSelected([]);
+    setSelectedServices([]);
+    setSelectedOffers([]);
     setPaymentId(null);
     setResult(null);
     setError(null);
   }
 
   return (
-    // flex-1 rather than min-h-screen: the navbar already takes
-    // height off the top, and min-h-screen would push a scrollbar
-    // onto every step of the flow.
     <main className="flex-1 bg-ink px-5 py-8 text-foam">
       <div className="mx-auto w-full max-w-md">
-        {/* No brand here — the navbar carries it. This is just the
-            step label, so the customer knows where they are. */}
         <p className="mb-8 text-sm font-semibold uppercase tracking-[0.16em] text-rinse">
           {step === "done"
             ? "Payment complete"
@@ -266,6 +313,33 @@ export default function PayPage() {
             >
               {busy ? "Checking…" : "Continue"}
             </button>
+
+                        {headline && (
+              <div className="mt-8 flex justify-center">
+                <span className="offer-sticker max-w-60">
+                  {headlinePercent > 0 ? (
+                    <span className="text-2xl font-extrabold">
+                      {Math.round(headlinePercent)}% off
+                    </span>
+                  ) : (
+                    <span className="text-xl font-extrabold">
+                      {formatKES(headline.price)}
+                    </span>
+                  )}
+
+                  <span className="mt-1 text-sm font-bold uppercase tracking-wide">
+                    {headlineService}
+                  </span>
+
+                  {offers.length > 1 && (
+                    <span className="mt-1 text-[0.65rem] font-semibold uppercase tracking-widest opacity-70">
+                      +{offers.length - 1} more offer
+                      {offers.length > 2 ? "s" : ""}
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
 
             <p className="mt-6 text-center text-xs text-steel">
               Paying cash? Hand it to the attendant instead.
@@ -326,45 +400,117 @@ export default function PayPage() {
               <span className="plate plate-sm">{normalizePlate(plate)}</span>
             </div>
 
-            <p className="mb-4 text-sm text-steel">
+            <p className="mb-5 text-sm text-steel">
               No bill yet for this plate. Choose what was done — the
               attendant checks before you leave.
             </p>
 
+            {/* Offers first: a discount buried under the full-price
+                list isn't doing any selling */}
+            {offers.length > 0 && (
+              <div className="mb-6">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-plate">
+                  On offer
+                </p>
+
+                <ul className="space-y-2">
+                  {offers.map((offer) => {
+                    const isOn = selectedOffers.includes(offer.id);
+                    const was = offer.basisService
+                      ? Number(offer.basisService.price)
+                      : null;
+                    const saving = was ? was - Number(offer.price) : 0;
+
+                    return (
+                      <li key={offer.id}>
+                        <button
+                          type="button"
+                          aria-pressed={isOn}
+                          onClick={() => toggleOffer(offer)}
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-4 text-left transition ${
+                            isOn
+                              ? "border-plate bg-plate/15"
+                              : "border-plate/40 bg-white/5"
+                          }`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block font-semibold">
+                              {offer.name}
+                            </span>
+                            {saving > 0 && (
+                              <span className="block text-xs text-plate">
+                                Save {formatKES(saving)}
+                                {offer.discountPercent &&
+                                  ` · ${Number(offer.discountPercent)}% off`}
+                              </span>
+                            )}
+                          </span>
+
+                          <span className="shrink-0 text-right">
+                            {was !== null && (
+                              <span className="block text-xs text-steel line-through">
+                                {formatKES(was)}
+                              </span>
+                            )}
+                            <span className="block font-bold">
+                              {formatKES(offer.price)}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {/* Services */}
+            {offers.length > 0 && (
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-steel">
+                All services
+              </p>
+            )}
+
             <ul className="space-y-2">
-              {allOptions.map((option) => {
-                const isOn = selected.includes(option.id);
+                         {services.map((service) => {
+                const isOn = selectedServices.includes(service.id);
+                const offer = offerForService.get(service.id);
 
                 return (
-                  <li key={option.id}>
+                  <li key={service.id}>
                     <button
                       type="button"
                       aria-pressed={isOn}
-                      onClick={() =>
-                        setSelected((previous) =>
-                          isOn
-                            ? previous.filter((id) => id !== option.id)
-                            : [...previous, option.id]
-                        )
-                      }
+                      disabled={Boolean(offer)}
+                      onClick={() => toggleService(service)}
                       className={`flex w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-4 text-left transition ${
                         isOn
                           ? "border-rinse bg-rinse/15"
                           : "border-white/10 bg-white/5"
-                      }`}
+                      } ${offer ? "opacity-45" : ""}`}
                     >
                       <span className="min-w-0">
                         <span className="block font-semibold">
-                          {option.name}
+                          {service.name}
                         </span>
-                        {option.description && (
-                          <span className="block text-xs text-steel">
-                            {option.description}
+                        {offer ? (
+                          <span className="block text-xs font-semibold text-plate">
+                            On offer above — {formatKES(offer.price)}
                           </span>
+                        ) : (
+                          service.description && (
+                            <span className="block text-xs text-steel">
+                              {service.description}
+                            </span>
+                          )
                         )}
                       </span>
-                      <span className="shrink-0 font-semibold">
-                        {formatKES(option.price)}
+                      <span
+                        className={`shrink-0 font-semibold ${
+                          offer ? "line-through" : ""
+                        }`}
+                      >
+                        {formatKES(service.price)}
                       </span>
                     </button>
                   </li>
@@ -372,9 +518,18 @@ export default function PayPage() {
               })}
             </ul>
 
-            <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3 text-lg font-bold">
-              <span>Total</span>
-              <span>{formatKES(selectedTotal)}</span>
+            <div className="mt-5 border-t border-white/10 pt-3">
+              {wouldHavePaid > 0 && (
+                <div className="mb-1 flex items-center justify-between text-sm text-plate">
+                  <span>You save</span>
+                  <span>{formatKES(wouldHavePaid)}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-lg font-bold">
+                <span>Total</span>
+                <span>{formatKES(selectedTotal)}</span>
+              </div>
             </div>
 
             <PhoneField phone={phone} setPhone={setPhone} />
@@ -383,10 +538,12 @@ export default function PayPage() {
             <button
               className="btn btn-primary mt-6 w-full"
               onClick={pay}
-              disabled={busy || selected.length === 0}
+              disabled={busy || nothingPicked}
             >
               {busy ? "Sending…" : `Pay ${formatKES(selectedTotal)}`}
             </button>
+
+            
 
             <BackLink onClick={startOver} />
           </section>
@@ -405,7 +562,8 @@ export default function PayPage() {
               {waitMessage || "Enter your M-Pesa PIN to approve the payment."}
             </p>
             <p className="mt-6 text-sm text-steel">
-              Amount: <strong className="text-foam">{formatKES(amountDue)}</strong>
+              Amount:{" "}
+              <strong className="text-foam">{formatKES(amountDue)}</strong>
             </p>
           </section>
         )}
@@ -484,7 +642,9 @@ function ItemList({ items }: { items: Job["items"] }) {
           className="flex items-center justify-between gap-3 px-4 py-3"
         >
           <span>{item.name}</span>
-          <span className="shrink-0 font-semibold">{formatKES(item.price)}</span>
+          <span className="shrink-0 font-semibold">
+            {formatKES(item.price)}
+          </span>
         </li>
       ))}
     </ul>

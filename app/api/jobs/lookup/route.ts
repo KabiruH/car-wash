@@ -4,20 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOpenJobForPlate, serializeJob } from "@/lib/jobs";
 import { isPlausiblePlate, normalizePlate } from "@/lib/plate";
-
-/**
- * GET /api/jobs/lookup?plate=KDA123A
- *
- * PUBLIC — no auth. This is the QR flow's first call.
- *
- * Returns either:
- *   { job: {...}, services: null }   attendant already logged this car
- *   { job: null, services: [...] }   nothing open; customer declares
- *
- * Deliberately leaks nothing sensitive: a stranger guessing plates
- * learns only that a car is mid-wash and what it owes, which is
- * what the attendant would tell them out loud anyway.
- */
+import { OFFER_SELECT, liveOfferWhere, serializeOffer } from "@/lib/offers";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -47,24 +34,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ job: serialized, services: null });
   }
 
-  const services = await prisma.service.findMany({
-    where: { isActive: true },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, description: true, price: true },
-  });
-
-  const now = new Date();
-  const offers = await prisma.offer.findMany({
-    where: {
-      isActive: true,
-      AND: [
-        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
-        { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
-      ],
-    },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, description: true, price: true },
-  });
+  const [services, offers] = await Promise.all([
+    prisma.service.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, description: true, price: true },
+    }),
+    prisma.offer.findMany({
+      where: liveOfferWhere(),
+      orderBy: { name: "asc" },
+      select: OFFER_SELECT,
+    }),
+  ]);
 
   return NextResponse.json({
     job: null,
@@ -73,9 +54,6 @@ export async function GET(request: Request) {
       ...service,
       price: service.price.toString(),
     })),
-    offers: offers.map((offer) => ({
-      ...offer,
-      price: offer.price.toString(),
-    })),
+    offers: offers.map(serializeOffer),
   });
 }

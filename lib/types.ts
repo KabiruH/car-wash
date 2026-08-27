@@ -69,8 +69,20 @@ export type LookupResponse = {
   job: Job | null;
   plate?: string;
   services?: ServiceOption[];
-  offers?: ServiceOption[];
+  offers?: OfferOption[];
   settled?: boolean;
+};
+
+export type OfferOption = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  discountPercent: string | null;
+  basisServiceId: string | null;
+  basisService: { id: string; name: string; price: string } | null;
+  startsAt: string | null;
+  endsAt: string | null;
 };
 
 // ── /api/payments/stk ───────────────────────────────────

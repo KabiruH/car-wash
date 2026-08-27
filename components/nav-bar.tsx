@@ -9,15 +9,6 @@ import { Brand } from "@/components/brand";
 import { api } from "@/lib/api";
 import type { SessionUser } from "@/lib/types";
 
-/**
- * One navbar for the whole app. What it shows depends on who's
- * looking, but the frame never changes — so a cashier who signs in
- * doesn't feel like they've landed in a different product.
- *
- * Dark on every page: the marketing hero is dark, the staff screens
- * are light, and a bar that changes colour by route reads as a bug.
- */
-
 export type NavItem = { href: string; label: string };
 
 export function NavBar({
@@ -58,7 +49,7 @@ export function NavBar({
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-ink text-foam">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <Brand size="sm" invert href={user ? "/staff" : "/"} />
+        <Brand size="sm" invert href={user ? "/" : "/"} />
 
         {/* Desktop */}
         <nav className="hidden items-center gap-1 md:flex">
