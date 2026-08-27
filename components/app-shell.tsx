@@ -18,14 +18,14 @@ import type { SessionUser } from "@/lib/types";
 type NavItem = { href: string; label: string; adminOnly?: boolean };
 
 const NAV: NavItem[] = [
-  { href: "/staff", label: "Queue" },
-  { href: "/staff/transactions", label: "Transactions" },
-  { href: "/staff/vehicles", label: "Vehicles" },
+  { href: "/queue", label: "Queue" },
+  { href: "/transactions", label: "Transactions" },
+  { href: "/vehicles", label: "Vehicles" },
   { href: "/admin", label: "Dashboard", adminOnly: true },
-  { href: "/admin/services", label: "Services", adminOnly: true },
-  { href: "/admin/reports", label: "Reports", adminOnly: true },
-  { href: "/admin/staff", label: "Staff", adminOnly: true },
-  { href: "/admin/settings", label: "Settings", adminOnly: true },
+  { href: "/services", label: "Services", adminOnly: true },
+  { href: "/reports", label: "Reports", adminOnly: true },
+  { href: "/staff", label: "Staff", adminOnly: true },
+  { href: "/settings", label: "Settings", adminOnly: true },
 ];
 
 export function AppShell({

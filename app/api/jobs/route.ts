@@ -6,6 +6,7 @@ import { requireStaff } from "@/lib/api-auth";
 import { isPlausiblePlate, normalizePlate } from "@/lib/plate";
 import { normalizePhone } from "@/lib/format";
 import {
+  JOB_INCLUDE,
   OPEN_STATUSES,
   generateJobNumber,
   getJobById,
@@ -15,11 +16,15 @@ import {
 } from "@/lib/jobs";
 
 /**
- * GET  /api/jobs?status=open|all&limit=50   the attendant's queue
- * POST /api/jobs                            attendant logs a car in
+ * GET  /api/jobs?status=open|stale|all&hours=3&limit=50
+ * POST /api/jobs
  *
- * Staff only. Customers reach jobs through /api/jobs/lookup.
+ * status=stale returns jobs washed but unpaid for longer than
+ * `hours` — the drive-off list. It's a job query, not a payment
+ * one: money that never arrived leaves no payment row behind.
  */
+
+const STALE_DEFAULT_HOURS = 3;
 
 export async function GET(request: Request) {
   const auth = await requireStaff();
@@ -29,20 +34,33 @@ export async function GET(request: Request) {
   const scope = searchParams.get("status") ?? "open";
   const limit = Math.min(Number(searchParams.get("limit") ?? 50), 200);
 
-  const where =
-    scope === "open" ? { status: { in: [...OPEN_STATUSES] } } : {};
+  let where = {};
 
-  const jobs = await prisma.job.findMany({
+  if (scope === "open") {
+    where = { status: { in: [...OPEN_STATUSES] } };
+  } else if (scope === "stale") {
+    const hours = Math.max(
+      1,
+      Number(searchParams.get("hours") ?? STALE_DEFAULT_HOURS)
+    );
+    const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000);
+
+    where = {
+      status: "AWAITING_PAYMENT",
+      // Fall back to createdAt for self-declared jobs, which never
+      // pass through an attendant marking the wash finished
+      OR: [
+        { serviceEndedAt: { lt: cutoff } },
+        { serviceEndedAt: null, createdAt: { lt: cutoff } },
+      ],
+    };
+  }
+
+ const jobs = await prisma.job.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: scope === "stale" ? "asc" : "desc" },
     take: limit,
-    include: {
-      vehicle: true,
-      items: { include: { service: true, offer: true } },
-      payments: true,
-      createdBy: { select: { id: true, name: true } },
-      closedBy: { select: { id: true, name: true } },
-    },
+    include: JOB_INCLUDE,
   });
 
   return NextResponse.json({ jobs: jobs.map(serializeJob) });
@@ -85,8 +103,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Phone is optional at this stage — the attendant may only have
-  // the plate as the car rolls in. It gets captured at payment.
   let phone: string | null = null;
   if (body.phone) {
     phone = normalizePhone(body.phone);
@@ -98,7 +114,6 @@ export async function POST(request: Request) {
     }
   }
 
-  // Duplicate guard: one car, one open job
   const existing = await getOpenJobForPlate(plate);
   if (existing) {
     return NextResponse.json(
@@ -110,8 +125,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Price snapshot: read live prices now, store them on the item,
-  // never join back to services.price for historical figures.
   const services = await prisma.service.findMany({
     where: { id: { in: serviceIds }, isActive: true },
     select: { id: true, price: true },
@@ -134,7 +147,7 @@ export async function POST(request: Request) {
   const created = await prisma.$transaction(async (tx) => {
     const jobNumber = await generateJobNumber(tx);
 
-    const job = await tx.job.create({
+    return tx.job.create({
       data: {
         jobNumber,
         vehicleId: vehicle.id,
@@ -159,19 +172,25 @@ export async function POST(request: Request) {
         },
       },
     });
-
-    return job;
   }, TX_OPTIONS);
 
-const job = await getJobById(created.id);
+  // Outside the transaction: a lost audit row is a smaller problem
+  // than a rolled-back job, and it's one fewer round trip inside
+  // the critical window on a distant database.
+  await prisma.auditLog.create({
+    data: {
+      userId: auth.session.userId,
+      action: "JOB_CREATED",
+      entityType: "Job",
+      entityId: created.id,
+      details: {
+        jobNumber: created.jobNumber,
+        plate,
+        items: services.length + offers.length,
+      },
+    },
+  });
 
-await prisma.auditLog.create({
-  data: {
-    userId: auth.session.userId,
-    action: "JOB_CREATED",
-    entityType: "Job",
-    entityId: created.id,
-    details: { jobNumber: created.jobNumber, plate, items: services.length + offers.length },
-  },
-});  return NextResponse.json({ job: job ? serializeJob(job) : null }, { status: 201 });
+  const job = await getJobById(created.id);
+  return NextResponse.json({ job: job ? serializeJob(job) : null }, { status: 201 });
 }

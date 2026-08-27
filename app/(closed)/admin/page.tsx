@@ -156,7 +156,7 @@ export default function AdminDashboardPage() {
           </ul>
 
           <Link
-            href="/staff"
+            href="/queue"
             className="mt-3 inline-block text-sm font-semibold underline"
           >
             Open the queue
@@ -168,7 +168,7 @@ export default function AdminDashboardPage() {
       {data.topServices.length > 0 && (
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-deep/60">
-            Selling today
+            Complete transactions today
           </h2>
           <ul className="divide-y divide-steel/25 overflow-hidden rounded-2xl border border-steel/30 bg-white">
             {data.topServices.map((service, index) => (

@@ -18,19 +18,19 @@ const PUBLIC: NavItem[] = [
 ];
 
 const CASHIER: NavItem[] = [
-  { href: "/staff", label: "Queue" },
-  { href: "/staff/transactions", label: "Transactions" },
-  { href: "/staff/vehicles", label: "Vehicles" },
+  { href: "/queue", label: "Queue" },
+  { href: "/transactions", label: "Transactions" },
+  { href: "/vehicles", label: "Vehicles" },
 ];
 
 const ADMIN: NavItem[] = [
   { href: "/admin", label: "Dashboard" },
-  { href: "/staff", label: "Queue" },
-  { href: "/staff/transactions", label: "Transactions" },
-  { href: "/admin/services", label: "Services" },
-  { href: "/admin/reports", label: "Reports" },
-  { href: "/admin/staff", label: "Staff" },
-  { href: "/admin/settings", label: "Settings" },
+  { href: "/queue", label: "Queue" },
+  { href: "/transactions", label: "Transactions" },
+  { href: "/services", label: "Services" },
+  { href: "/reports", label: "Reports" },
+  { href: "/staff", label: "Staff" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export async function SiteNav() {

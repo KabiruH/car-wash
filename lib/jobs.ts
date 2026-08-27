@@ -13,13 +13,26 @@ import type { Prisma } from "@/generated/prisma/client";
 
 export const OPEN_STATUSES = ["IN_SERVICE", "AWAITING_PAYMENT"] as const;
 
-const JOB_INCLUDE = {
+export const JOB_INCLUDE = {
   vehicle: true,
   items: {
     include: { service: true, offer: true },
     orderBy: { createdAt: "asc" },
   },
   payments: {
+    // raw_callback is reconciliation evidence, not display data —
+    // keep it out of every job render
+    select: {
+      id: true,
+      method: true,
+      amount: true,
+      status: true,
+      mpesaReceiptNumber: true,
+      paidAt: true,
+      recordedById: true,
+      parentPaymentId: true,
+      createdAt: true,
+    },
     orderBy: { createdAt: "asc" },
   },
   createdBy: { select: { id: true, name: true } },
