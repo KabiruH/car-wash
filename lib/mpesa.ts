@@ -1,5 +1,17 @@
 // lib/mpesa.ts
 
+// lib/mpesa.ts
+
+import dns from "node:dns";
+
+/**
+ * Node resolves AAAA records before A and can stall for the full
+ * connect timeout when the IPv6 route is dead — which is why curl
+ * reaches Safaricom instantly and fetch times out at 10s.
+ */
+dns.setDefaultResultOrder("ipv4first");
+
+
 /**
  * Safaricom Daraja client.
  *

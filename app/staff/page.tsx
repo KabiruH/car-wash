@@ -22,7 +22,7 @@ import type { Job, ServiceOption, SessionUser } from "@/lib/types";
  * balance will chase money that's already arrived.
  */
 
-const REFRESH_MS = 10_000;
+const REFRESH_MS = 30_000;
 
 export default function StaffQueuePage() {
   const [jobs, setJobs] = useState<Job[]>([]);

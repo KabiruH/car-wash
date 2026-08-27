@@ -80,16 +80,20 @@ type TxClient = Prisma.TransactionClient;
  * two attendants tapping "New job" at once can't collide.
  */
 async function nextSequence(tx: TxClient, key: string): Promise<number> {
-  await tx.setting.upsert({
-    where: { key },
-    create: { key, value: "0" },
-    update: {},
-  });
+  // Single upsert-and-increment. LAST_INSERT_ID() carries the new
+  // value back on the session, which saves a separate read, and the
+  // row lock still holds until the surrounding transaction commits.
+  await tx.$executeRaw`
+    INSERT INTO settings (id, \`key\`, value, updated_at)
+    VALUES (${crypto.randomUUID()}, ${key}, LAST_INSERT_ID(1), NOW())
+    ON DUPLICATE KEY UPDATE value = LAST_INSERT_ID(CAST(value AS UNSIGNED) + 1)
+  `;
 
-  await tx.$executeRaw`UPDATE settings SET value = CAST(value AS UNSIGNED) + 1 WHERE \`key\` = ${key}`;
+  const rows = await tx.$queryRaw<{ seq: bigint }[]>`
+    SELECT LAST_INSERT_ID() AS seq
+  `;
 
-  const row = await tx.setting.findUnique({ where: { key } });
-  return Number(row?.value ?? 1);
+  return Number(rows[0]?.seq ?? 1);
 }
 
 /** CR-2026-00341 */

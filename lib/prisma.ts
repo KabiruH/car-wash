@@ -21,3 +21,5 @@ export const prisma =
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
+
+export const TX_OPTIONS = { maxWait: 15_000, timeout: 30_000 } as const;

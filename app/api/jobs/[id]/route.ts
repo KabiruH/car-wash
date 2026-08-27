@@ -1,7 +1,7 @@
 // app/api/jobs/[id]/route.ts
 
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/api-auth";
 import { computeTotals, getJobById, serializeJob } from "@/lib/jobs";
 import { normalizePhone } from "@/lib/format";
@@ -118,7 +118,7 @@ export async function PATCH(
             details: { total: computeTotals(job).total },
           },
         }),
-      ]);
+      ], TX_OPTIONS);
       break;
     }
 

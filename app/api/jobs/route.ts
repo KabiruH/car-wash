@@ -1,7 +1,7 @@
 // app/api/jobs/route.ts
 
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { requireStaff } from "@/lib/api-auth";
 import { isPlausiblePlate, normalizePlate } from "@/lib/plate";
 import { normalizePhone } from "@/lib/format";
@@ -160,19 +160,18 @@ export async function POST(request: Request) {
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: auth.session.userId,
-        action: "JOB_CREATED",
-        entityType: "Job",
-        entityId: job.id,
-        details: { jobNumber, plate, items: services.length + offers.length },
-      },
-    });
-
     return job;
-  });
+  }, TX_OPTIONS);
 
-  const job = await getJobById(created.id);
-  return NextResponse.json({ job: job ? serializeJob(job) : null }, { status: 201 });
+const job = await getJobById(created.id);
+
+await prisma.auditLog.create({
+  data: {
+    userId: auth.session.userId,
+    action: "JOB_CREATED",
+    entityType: "Job",
+    entityId: created.id,
+    details: { jobNumber: created.jobNumber, plate, items: services.length + offers.length },
+  },
+});  return NextResponse.json({ job: job ? serializeJob(job) : null }, { status: 201 });
 }
