@@ -4,18 +4,35 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/api-auth";
 import { normalizePhone } from "@/lib/format";
-import { hashPassword, passwordProblem } from "@/lib/password";
+import {
+  generateInitialPassword,
+  hashPassword,
+  passwordProblem,
+} from "@/lib/password";
 
 /**
  * GET  /api/users   list staff
  * POST /api/users   create a cashier or admin
  *
- * Admin only. Cashiers can see their own session via /api/auth/me
- * but have no business listing or creating accounts.
+ * When no password is supplied, one is generated from the surname
+ * and phone number and returned ONCE in the response so the admin
+ * can read it out. The account is flagged mustChangePassword, so
+ * that string stops working the moment they replace it.
  */
 
 const ROLES = ["ADMIN", "CASHIER"] as const;
 type Role = (typeof ROLES)[number];
+
+const SELECT = {
+  id: true,
+  name: true,
+  phone: true,
+  email: true,
+  role: true,
+  isActive: true,
+  mustChangePassword: true,
+  createdAt: true,
+} as const;
 
 function isRole(value: unknown): value is Role {
   return typeof value === "string" && ROLES.includes(value as Role);
@@ -27,15 +44,7 @@ export async function GET() {
 
   const users = await prisma.user.findMany({
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      email: true,
-      role: true,
-      isActive: true,
-      createdAt: true,
-    },
+    select: SELECT,
   });
 
   return NextResponse.json({ users });
@@ -61,7 +70,6 @@ export async function POST(request: Request) {
 
   const name = body.name?.trim();
   const email = body.email?.trim() || null;
-  const password = body.password ?? "";
   const role = body.role ?? "CASHIER";
 
   if (!name) {
@@ -81,11 +89,6 @@ export async function POST(request: Request) {
       { error: "Enter a valid Safaricom number, e.g. 0712 345 678" },
       { status: 400 }
     );
-  }
-
-  const weak = passwordProblem(password);
-  if (weak) {
-    return NextResponse.json({ error: weak }, { status: 400 });
   }
 
   const taken = await prisma.user.findUnique({
@@ -113,6 +116,15 @@ export async function POST(request: Request) {
     }
   }
 
+  // Generated unless the admin typed one
+  const generated = !body.password;
+  const password = body.password ?? generateInitialPassword(name, msisdn);
+
+  const weak = passwordProblem(password);
+  if (weak) {
+    return NextResponse.json({ error: weak }, { status: 400 });
+  }
+
   const user = await prisma.user.create({
     data: {
       name,
@@ -120,16 +132,9 @@ export async function POST(request: Request) {
       email,
       role,
       passwordHash: await hashPassword(password),
+      mustChangePassword: true,
     },
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      email: true,
-      role: true,
-      isActive: true,
-      createdAt: true,
-    },
+    select: SELECT,
   });
 
   await prisma.auditLog.create({
@@ -138,9 +143,19 @@ export async function POST(request: Request) {
       action: "USER_CREATED",
       entityType: "User",
       entityId: user.id,
+      // Never the password itself, generated or not
       details: { name: user.name, phone: user.phone, role: user.role },
     },
   });
 
-  return NextResponse.json({ user }, { status: 201 });
+  return NextResponse.json(
+    {
+      user,
+      // Returned once, at creation. Never retrievable afterwards —
+      // the hash is one-way, so a lost password means a reset.
+      temporaryPassword: password,
+      generated,
+    },
+    { status: 201 }
+  );
 }

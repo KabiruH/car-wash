@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApi } from "@/lib/api-auth";
 import {
+  generateInitialPassword,
   hashPassword,
   passwordProblem,
   verifyPassword,
@@ -14,8 +15,9 @@ import { clearSessionCookie } from "@/lib/auth";
  * PUT /api/users/:id/password
  *
  * Two callers, two rules:
- *   - changing your own    -> must supply currentPassword
- *   - admin resetting another's -> no current password needed
+ *   - changing your own          -> must supply currentPassword
+ *   - admin resetting another's  -> no current password needed; omit
+ *                                   newPassword to have one generated
  *
  * A cashier who forgot their password asks the owner. There is no
  * email reset flow because staff accounts have no verified email.
@@ -47,19 +49,24 @@ export async function PUT(
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const newPassword = body.newPassword ?? "";
-  const weak = passwordProblem(newPassword);
-  if (weak) {
-    return NextResponse.json({ error: weak }, { status: 400 });
-  }
-
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, passwordHash: true, isActive: true },
+    select: { id: true, name: true, phone: true, passwordHash: true },
   });
 
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  // An admin resetting someone else can leave it blank and get the
+  // same surname-plus-digits string used at creation
+  const generated = !isSelf && !body.newPassword;
+  const newPassword =
+    body.newPassword ?? (generated ? generateInitialPassword(user.name, user.phone) : "");
+
+  const weak = passwordProblem(newPassword);
+  if (weak) {
+    return NextResponse.json({ error: weak }, { status: 400 });
   }
 
   if (isSelf) {
@@ -86,11 +93,31 @@ export async function PUT(
         { status: 400 }
       );
     }
+
+    // The generated password is guessable from a name and a number.
+    // Refusing it here is the point of the whole flag.
+    const isGeneratedPattern =
+      newPassword === generateInitialPassword(user.name, user.phone);
+
+    if (isGeneratedPattern) {
+      return NextResponse.json(
+        {
+          error:
+            "That's the temporary password. Choose something only you know.",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   await prisma.user.update({
     where: { id },
-    data: { passwordHash: await hashPassword(newPassword) },
+    data: {
+      passwordHash: await hashPassword(newPassword),
+      // Cleared when they choose their own; set again on a reset,
+      // because a reset hands out another guessable string
+      mustChangePassword: !isSelf,
+    },
   });
 
   await prisma.auditLog.create({
@@ -109,5 +136,10 @@ export async function PUT(
     return NextResponse.json({ ok: true, signedOut: true });
   }
 
-  return NextResponse.json({ ok: true, signedOut: false });
+  return NextResponse.json({
+    ok: true,
+    signedOut: false,
+    // Shown once so the admin can read it out
+    temporaryPassword: generated ? newPassword : null,
+  });
 }

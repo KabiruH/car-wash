@@ -30,7 +30,7 @@ const ADMIN: NavItem[] = [
   { href: "/services", label: "Services" },
   { href: "/reports", label: "Reports" },
   { href: "/staff", label: "Staff" },
-  { href: "/settings", label: "Settings" },
+  { href: "/profile", label: "Profile" },
 ];
 
 export async function SiteNav() {

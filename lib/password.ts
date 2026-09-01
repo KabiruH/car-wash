@@ -31,3 +31,27 @@ export function passwordProblem(password: string): string | null {
   if (password.length > 100) return "Password is too long";
   return null;
 }
+
+export function generateInitialPassword(
+  fullName: string,
+  msisdn: string
+): string {
+  const parts = fullName
+    .trim()
+    .split(/\s+/)
+    .filter((part) => /[a-z]/i.test(part));
+
+  // Prefer the surname; fall back to the only name we have
+  const surname = parts.length > 1 ? parts[parts.length - 1] : parts[0] ?? "";
+  const letters = surname.replace(/[^a-z]/gi, "");
+
+  const stem = letters
+    ? letters.charAt(0).toUpperCase() + letters.slice(1, 4).toLowerCase()
+    : "Staff";
+
+  const digits = msisdn.replace(/\D/g, "");
+  // Short names would otherwise fall under the 8-character minimum
+  const digitCount = Math.max(4, 8 - stem.length);
+
+  return `${stem}${digits.slice(-digitCount)}`;
+}
