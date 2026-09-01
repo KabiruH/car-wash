@@ -76,7 +76,7 @@ export default function StaffPage() {
 
         {!adding && (
           <button
-            className="btn btn-primary !min-h-11 !px-4 text-sm"
+            className="btn btn-primary min-h-11 px-4 text-sm"
             onClick={() => setAdding(true)}
           >
             Add staff
@@ -394,7 +394,7 @@ function StaffForm({
 
       <div className="mt-4 flex gap-2">
         <button
-          className="btn btn-primary !min-h-12 flex-1 sm:flex-none"
+          className="btn btn-primary min-h-12 flex-1 sm:flex-none"
           onClick={save}
           disabled={busy || !name.trim() || !phone.trim()}
         >
