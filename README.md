@@ -10,6 +10,59 @@ Customers scan a QR sticker, enter their number plate, and pay by M-Pesa. Staff 
 
 **Service first, payment after.** A car is washed, then billed. This removes the "customer under-declares what they had done" problem entirely
 
+### The customer's side
+
+QR stickers are placed around the wash. The customer scans one on their phone, enters their number plate, and the system finds the open job for that plate and shows what they owe. They pay with an M-Pesa STK Push prompt on their own phone.
+
+If no attendant has logged the car in, the customer can declare the services they had and pay anyway. The job is then created from what they declared.
+
+### The staff side
+
+The attendant works from a tablet. They log a car in against its plate, add services as the work grows (the customer decides halfway through that they want the engine bay done too), and settle the job at the end. Customers who pay cash are recorded by the cashier instead of going through M-Pesa.
+
+### Job lifecycle
+
+A job is **open** while the car is being worked on and until it is settled. An open job can be found by plate lookup for **6 hours**, which covers a long wash and a customer who wanders off before paying, without letting a stale job from last week capture today's visit. Once the balance reaches zero the job is settled and gets a `completedAt` timestamp. Unpaid jobs the owner decides to give up on are written off, not deleted.
+
+### Payments
+
+| Method | Who records it | Notes |
+|---|---|---|
+| M-Pesa (STK Push) | The customer, on their own phone | Confirmed by the Daraja callback |
+| Cash | The cashier | Recorded against the job's balance |
+
+Payments are applied against the job's outstanding balance. Cash overpayment is refused (see below), so the amount recorded is never more than what's owed.
+
+---
+
+## Offers and discounts
+
+Offers are managed by the owner under **Services, offers, prices**. The cashier can apply them to a job but cannot create or edit them.
+
+Each offer is entered as a percentage, so the owner thinks in "20% off" rather than "KES 400 off". When the offer is applied to a job, the discounted price is **resolved on the server at that moment and stored as an absolute amount** on the job item. The percentage is kept alongside it as metadata for reporting and for pre-filling the edit form, but it is never used to recompute a price afterwards.
+
+This has a practical consequence: if the owner later changes an offer from 20% to 30%, or changes the underlying service price, jobs already created keep the price they were billed at. Old receipts always match what the customer actually paid.
+
+Offers can be deactivated but not deleted once used, for the same audit-trail reasons as services (see below).
+
+The dashboard reports **offer performance**: how often each offer was used and what it contributed to revenue, so the owner can tell which promotions are earning their keep.
+
+<!-- TODO: fill in what only the code knows:
+  - What an offer attaches to (a single service, a bundle, a whole job?)
+  - Whether offers have start/end dates or are on/off only
+  - Whether a cashier can apply an offer mid-job or only when logging the car in
+  - Whether offers can stack, or one per job
+  - Whether customers who self-declare on their phone can see or claim offers
+-->
+
+---
+
+## Reporting
+
+Owner-only. The dashboard shows revenue over time, the mix of services sold, offer performance, and the outstanding balance across open and unsettled jobs. Everything is bucketed by East Africa Time (see the timezone note below).
+
+Cashiers see per-transaction detail: transaction list, printable receipts, and a vehicle history showing previous visits for a plate.
+
 ---
 
 ## Stack
@@ -39,6 +92,14 @@ Customers scan a QR sticker, enter their number plate, and pay by M-Pesa. Staff 
 ```bash
 npm install
 ```
+
+### Environment
+
+Copy the example env file and fill it in. You will need the database connection string, a secret for signing JWTs, and your Daraja credentials (consumer key and secret, shortcode, passkey) plus the callback URL.
+
+Daraja has to reach your callback over public HTTPS, so on a local machine you will need a tunnel (ngrok or similar) pointed at your dev server for STK Push confirmations to arrive.
+
+<!-- TODO: list the exact variable names from .env.example -->
 
 ### Database
 
@@ -71,16 +132,6 @@ npm run dev
 
 ---
 
-## Staff passwords
-
-New accounts get a generated password: first four letters of the surname plus the last four digits of the phone. "Grace Wanjiku" on 0712345678 becomes **Wanj5678**. It's shown once so the owner can read it out.
-
-That string is derivable by anyone who knows the person, so the account is flagged `mustChangePassword`, the staff list shows who still hasn't changed theirs, and the change-password endpoint refuses the generated pattern as a new password. It's a delivery mechanism, not a credential.
-
-There is no email reset. A cashier who forgets asks the owner, who resets from the staff page.
-
----
-
 ## Things that are deliberate
 
 **No hard deletes.** Users, services and offers deactivate rather than delete, because `recordedById`, `createdById` and `job_items.service_id` all have to keep resolving for the audit trail and old receipts to work. A service that has never been used on a job *can* be deleted — that's the typo case.
@@ -100,5 +151,9 @@ There is no email reset. A cashier who forgets asks the owner, who resets from t
 ## Planned
 
 **Exit barrier.** An ANPR camera reads the plate and the gate opens only for a settled job. The data model already supports it — normalised plates, `completedAt` timestamps, and a single `getOpenJobForPlate()` used by every consumer. The addition is an integration endpoint and probably a `gate_events` table.
+
+**Multiple branches.** The system is deliberately single-branch for now. Multi-branch support is deferred until there is a client who needs it.
+
+**Other car washes.** The longer-term aim is to offer this as a product to other Kenyan car washes, not only as a one-off build for Clean Republiq.
 
 ## Licenced by Ubiru Systems
